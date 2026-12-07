@@ -30,6 +30,32 @@ export function toStringArray(value: any): string[] {
 }
 
 /**
+ * texture / finish for a RESPONSE: like toStringArray, but text holding several names
+ * comes back as several names. `"Carpet, Gloss"` -> `["Carpet", "Gloss"]`.
+ *
+ * Since 2026-12-04 AdminAPI saves several textures on a part made by the ORIGINAL app as
+ * one comma-joined text value, because that app reads texture as text; a revise from the
+ * admin panel had already been storing "Carpet,Gloss" (12 such parts on staging). Read
+ * with toStringArray, either one is a single tag called "Carpet, Gloss".
+ *
+ * Safe because no Texture or Finish name contains a comma - checked on both databases'
+ * OtherInfo lists and stored values, 2026-12-07. Repeats are dropped, ignoring case.
+ *
+ * Responses only. What the app sends is already one name per element and is stored as
+ * sent (toStringArray), so a name typed under "Other" is never cut up on its way in.
+ */
+export function toNameList(value: any): string[] {
+  const out: string[] = [];
+  for (const item of toStringArray(value)) {
+    for (const part of item.split(',')) {
+      const name = part.trim();
+      if (name !== '' && !out.some((o) => o.toLowerCase() === name.toLowerCase())) out.push(name);
+    }
+  }
+  return out;
+}
+
+/**
  * Anything -> object[]. A single `{Id, name, colorCode}` becomes `[{...}]`.
  *
  * `{}` is the old "no colour" value (product.service wrote it as the empty case) and
