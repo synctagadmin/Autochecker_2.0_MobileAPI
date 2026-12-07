@@ -1543,23 +1543,17 @@ export class productService {
 
                     }
                 },
-                {
-                    $project: { partNumberTrim: 1, condition: 1, status: 1 }
-                },
-                {
-                    $sort:
-                    {
-                        "createdDate": -1,
-                    }
-                },
-                {
-                    "$group": {
-                        "_id": "$_id",
-                        "partNumber": { "$first": "$partNumberTrim" },
-                        "condition": { "$first": "$condition" },
-                        "status": { "$first": "$status" }
-                    }
-                }
+                // Newest first, as /product/list orders the same parts. The sort used to run
+                // AFTER a $project that had already dropped createdDate, so it sorted on
+                // nothing, and the $group that followed (one group per _id - a no-op) handed
+                // the rows back in no fixed order: searching 63101W060P returned the 2023
+                // ended copy first on one call and the live relisted one first on the next
+                // (measured on production, 2026-12-07). Reply shape unchanged.
+                // Trimmed BEFORE the sort, keeping createdDate: a broad prefix can match
+                // thousands of parts, and sorting whole documents would hold them all in memory.
+                { $project: { partNumberTrim: 1, condition: 1, status: 1, createdDate: 1 } },
+                { $sort: { createdDate: -1, _id: -1 } },
+                { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1 } },
             ]);
 
             console.log('result', result);
