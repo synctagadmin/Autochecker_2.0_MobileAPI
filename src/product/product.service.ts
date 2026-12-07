@@ -10,7 +10,7 @@ import { BASE64String, encryptDataAccount, getDate, getSuccess, randomString, sl
 import { decryptData, encryptData } from '../util/utils';
 import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './scrape-title';
 import { isPartId } from './part-id';
-import { toStringArray, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
+import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
 
 import { SettingService } from 'src/setting/setting.service';
 import { UsersService } from 'src/users/users.service';
@@ -556,8 +556,8 @@ export class productService {
                     placement: value.placement === undefined ? '' : value.placement,
                     condition: value.condition === undefined ? '' : value.condition,
                     conditionId: value.conditionId === undefined ? 0 : value.conditionId,
-                    texture: toStringArray(value.texture),
-                    finish: toStringArray(value.finish),
+                    texture: toNameList(value.texture),
+                    finish: toNameList(value.finish),
                     // 0, never null - every field in a row carries a value of its own type,
                     // so no client has to guard for null. Storage keeps the distinction:
                     // a key the request omits is absent in the document, not written as 0.
@@ -921,8 +921,8 @@ export class productService {
                     placement: element.placement === undefined ? '' : element.placement,
                     condition: element.condition === undefined ? '' : element.condition,
                     conditionId: element.conditionId === undefined ? 0 : element.conditionId,
-                    texture: toStringArray(element.texture),
-                    finish: toStringArray(element.finish),
+                    texture: toNameList(element.texture),
+                    finish: toNameList(element.finish),
                     lbs: numberOrZero(element.lbs),
                     oz: numberOrZero(element.oz),
                     length: numberOrZero(element.length),
@@ -1060,14 +1060,35 @@ export class productService {
             throw await new HttpException(AUTO_ERRORMSG.POST_JUNK_EXIST, HttpStatus.CONFLICT);
 
         console.log('postclapLists', postclapLists.status);
-        if (!postclapLists.serialNumber) {
-            postclapLists['serialNumber'] = 'NA';
-        }
-        if (!postclapLists.uuid) {
-            postclapLists['uuid'] = 'NA';
-        }
+        // In the app's shape, as getPartDetailsById and the list already answer. This
+        // returned the raw document: colour as one object, texture as text, and finish,
+        // weight and dimensions simply missing on a part that never had them - so the
+        // same part looked different depending on which screen opened it (63101W060P,
+        // reported 2026-12-07). Nothing is written; the stored record is unchanged.
+        const detail = this.asAppDetail(postclapLists);
+        if (!detail.serialNumber) detail.serialNumber = 'NA';
+        if (!detail.uuid) detail.uuid = 'NA';
 
-        return getSuccess(postclapLists);
+        return getSuccess(detail);
+    }
+
+    /**
+     * One product document in the shape the app reads: colour, texture and finish as
+     * lists, the five measurements as numbers (0 when none is recorded). A record written
+     * by the original app holds the old shapes, so this is done on the way out; the
+     * stored document is not touched.
+     */
+    asAppDetail(doc: any): any {
+        // This returned the raw document before, so without normalising here the detail
+        // screen would get a bare string for any record the migration has not converted
+        // while /product/list returns an array for the same part.
+        const detail: any = typeof doc?.toObject === 'function' ? doc.toObject() : { ...doc };
+        detail.color = toObjectArray(detail.color);
+        detail.texture = toNameList(detail.texture);
+        detail.finish = toNameList(detail.finish);
+        // Same zero-default as the list response, so a part looks the same on both screens.
+        for (const f of ['lbs', 'oz', 'length', 'width', 'height']) detail[f] = numberOrZero(detail[f]);
+        return detail;
     }
 
 
@@ -1089,16 +1110,7 @@ export class productService {
         // would get a bare string for any record the migration has not converted while
         // /product/list returns an array for the same part. Same record, two shapes,
         // depending which screen you opened.
-        const detail: any = typeof (postclapLists as any).toObject === 'function'
-            ? (postclapLists as any).toObject()
-            : postclapLists;
-        detail.color = toObjectArray(detail.color);
-        detail.texture = toStringArray(detail.texture);
-        detail.finish = toStringArray(detail.finish);
-        // Same zero-default as the list response, so a part looks the same on both screens.
-        for (const f of ['lbs', 'oz', 'length', 'width', 'height']) detail[f] = numberOrZero(detail[f]);
-
-        return getSuccess(detail);
+        return getSuccess(this.asAppDetail(postclapLists));
     }
 
     async getBoxNo(userId: string) {
