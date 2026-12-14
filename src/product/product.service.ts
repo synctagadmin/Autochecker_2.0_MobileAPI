@@ -1,4 +1,6 @@
 import { BadRequestException, forwardRef, HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { adminRestock, AdminRestockUnavailable } from './admin-restock.client';
+import { ebayRequestProblem, readRestockRequest, REQUEST_ID } from './restock-request';
 import { InjectModel } from '@nestjs/mongoose';
 import { Console } from 'console';
 import { Model } from 'mongoose';
@@ -32,6 +34,7 @@ export class productService {
         @InjectModel('SerialNumberLogs') public serialNumberLogsModel: Model<any>,
         @InjectModel('UserDetails') private readonly userDetailsModel: Model<any>,
         @InjectModel('Setting') private readonly settingModel: Model<any>,
+        @InjectModel('MobileRestockRequest') private readonly restockRequests: Model<any>,
 
 
         public readonly usersService: UsersService,
@@ -1066,6 +1069,8 @@ export class productService {
         // same part looked different depending on which screen opened it (63101W060P,
         // reported 2026-12-07). Nothing is written; the stored record is unchanged.
         const detail = this.asAppDetail(postclapLists);
+        // Whether this user may change eBay on restock, read now rather than from the login.
+        detail.canUpdateEbay = await this.canUpdateEbay(userId);
         if (!detail.serialNumber) detail.serialNumber = 'NA';
         if (!detail.uuid) detail.uuid = 'NA';
 
@@ -1245,8 +1250,10 @@ export class productService {
                 modifiedDate: getDate(),
                 serialNumber: userInfo.serialNumber ? userInfo.serialNumber : (postclapLists.serialNumber ? postclapLists.serialNumber : 'NA'),
                 uuid: userInfo.serialNumber && uuidRecord ? uuidRecord.uuid : (postclapLists.uuid ? postclapLists.uuid : 'NA'),
-                totalQuantity: +postclapLists.totalQuantity + (+userInfo.partQuantity),
-                availableQuantity: +postclapLists.availableQuantity + (+userInfo.partQuantity),
+                // Added with $inc, not as "what was read + n": two saves close together (or a
+                // relist updating the same record) no longer overwrite each other's figures. A
+                // missing partQuantity adds 0 instead of writing NaN.
+                $inc: { totalQuantity: Number(userInfo.partQuantity) || 0, availableQuantity: Number(userInfo.partQuantity) || 0 },
             }).exec();
 
             // The app sends its own `changes`; finish and the five measurements are also
@@ -1507,6 +1514,110 @@ export class productService {
         return getSuccess(postclapLists);
     }
 
+    // ── restock -> eBay ────────────────────────────────────────────────────────
+
+    /** The user's eBay permission, read now. Any failure to read it means no. */
+    async canUpdateEbay(userId: string): Promise<boolean> {
+        try {
+            const u: any = await this.userDetailsModel.findById(userId).select({ canUpdateEbay: 1 }).lean().exec();
+            return u?.canUpdateEbay === true;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * product/restockCheck - the app asks when the user taps Next on a restock: may eBay be
+     * changed, and to what quantity? Deleted parts and listings ended more than 90 days ago
+     * are refused with an error (decided 2026-12-11). Everything else answers, including a
+     * locked field (pending order) the app shows read-only.
+     */
+    async restockCheck(userInfo: any, userId: string) {
+        await this.usersService.ValidateUser(userId);
+        const id = String(userInfo?.id ?? '').trim();
+        if (!id) throw new HttpException('The part id is required.', HttpStatus.BAD_REQUEST);
+        if (!(await this.canUpdateEbay(userId))) {
+            return getSuccess({ canUpdateEbay: false, action: 'none', ebayEditable: false, message: 'You are not allowed to change eBay. The stock is added to the inventory only.' });
+        }
+        let decision;
+        try {
+            decision = await adminRestock.check(id, Math.trunc(Number(userInfo?.partQuantity)) || 0);
+        } catch (e) {
+            console.error('restockCheck:', (e as Error)?.message ?? e);
+            return getSuccess({ canUpdateEbay: true, action: 'none', ebayEditable: false, code: 'EBAY_UNAVAILABLE', message: 'eBay cannot be checked right now. The stock can still be added.' });
+        }
+        if (decision.blocked) throw new HttpException(decision.message, HttpStatus.BAD_REQUEST);
+        return getSuccess({ canUpdateEbay: true, ...decision });
+    }
+
+    /**
+     * product/updateProduct. Without ebayQuantity and requestId it is exactly updateLocation,
+     * as every app version before this one sends it.
+     *
+     * With ebayQuantity: checked first (permission, AdminAPI's check, the quantity), so a
+     * refusal adds nothing; then the stock is added; then AdminAPI changes eBay. If eBay
+     * fails at that point the stock stays added (it is on the shelf) and the reply says so.
+     *
+     * With requestId: a repeat of the same requestId returns the first answer and adds nothing.
+     */
+    async updateProduct(userInfo: any, userId: string) {
+        const req = readRestockRequest(userInfo);
+        if (req.ebayQuantity === null && !req.requestId) return this.updateLocation(userInfo, userId);
+
+        if (req.requestId && !REQUEST_ID.test(req.requestId)) throw new HttpException('requestId must be 8-100 letters, digits, ".", "_", ":" or "-".', HttpStatus.BAD_REQUEST);
+        if (req.ebayQuantity !== null && !req.requestId) throw new HttpException('requestId is required with ebayQuantity.', HttpStatus.BAD_REQUEST);
+        await this.usersService.ValidateUser(userId);
+
+        // Claim the requestId. The unique index makes two concurrent copies of one request
+        // impossible: the second insert fails and reads the first one's state.
+        try {
+            await this.restockRequests.create({ requestId: req.requestId, userId: String(userId), productId: String(userInfo?.id ?? ''), status: 'pending', createdDate: getDate(), modifiedDate: getDate() });
+        } catch (e) {
+            if ((e as any)?.code !== 11000) throw e;
+            const seen: any = await this.restockRequests.findOne({ requestId: req.requestId }).lean().exec();
+            if (seen?.status === 'done' && seen.response) return seen.response;
+            throw new HttpException('This restock is already being saved. Wait a moment, then check the part.', HttpStatus.CONFLICT);
+        }
+        const release = () => this.restockRequests.deleteOne({ requestId: req.requestId, status: 'pending' }).exec().catch(() => undefined);
+
+        let answer: any;
+        try {
+            if (req.ebayQuantity !== null) {
+                if (!(await this.canUpdateEbay(userId))) throw new HttpException('You are not allowed to change eBay.', HttpStatus.FORBIDDEN);
+                let decision;
+                try {
+                    decision = await adminRestock.check(String(userInfo.id), req.addQuantity);
+                } catch (e) {
+                    if (e instanceof AdminRestockUnavailable) throw new HttpException('eBay cannot be checked right now. Save without the eBay quantity, or try again.', HttpStatus.SERVICE_UNAVAILABLE);
+                    throw e;
+                }
+                const problem = ebayRequestProblem(decision, req.ebayQuantity);
+                if (problem) throw new HttpException(problem, HttpStatus.BAD_REQUEST);
+            }
+
+            answer = await this.updateLocation(userInfo, userId);
+
+            if (req.ebayQuantity !== null) {
+                const user: any = await this.userDetailsModel.findById(userId).select({ displayName: 1 }).lean().exec().catch(() => null);
+                let ebay;
+                try {
+                    ebay = await adminRestock.apply(String(userInfo.id), req.ebayQuantity, `${user?.displayName ?? 'Mobile user'} (mobile)`);
+                } catch (e) {
+                    console.error('updateProduct: eBay apply failed', (e as Error)?.message ?? e);
+                    ebay = { status: false, action: 'none', ebayUpdated: false, message: 'The stock is added, but eBay could not be reached. Ask the office to update the listing.' };
+                }
+                answer = { ...answer, data: { ...answer.data, ebay } };
+            }
+        } catch (e) {
+            // Nothing was added (every refusal comes before updateLocation, which writes last):
+            // free the requestId so the app may try again.
+            if (!answer) await release();
+            throw e;
+        }
+        await this.restockRequests.updateOne({ requestId: req.requestId }, { $set: { status: 'done', response: answer, modifiedDate: getDate() } }).exec().catch(() => undefined);
+        return answer;
+    }
+
     async partSearch(userInfo: any, userId: string) {
         var new1 = await this.usersService.ValidateUser(userId);
         console.log('hi', userInfo);
@@ -1551,9 +1662,10 @@ export class productService {
                 // (measured on production, 2026-12-07). Reply shape unchanged.
                 // Trimmed BEFORE the sort, keeping createdDate: a broad prefix can match
                 // thousands of parts, and sorting whole documents would hold them all in memory.
-                { $project: { partNumberTrim: 1, condition: 1, status: 1, createdDate: 1 } },
+                { $project: { partNumberTrim: 1, condition: 1, status: 1, createdDate: 1, itemUploadDate: 1 } },
                 { $sort: { createdDate: -1, _id: -1 } },
-                { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1 } },
+                // lastListedDate: when it last went on eBay (seconds), for the restock screen; absent if never.
+                { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, lastListedDate: '$itemUploadDate' } },
             ]);
 
             console.log('result', result);

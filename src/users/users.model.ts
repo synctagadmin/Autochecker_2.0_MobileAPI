@@ -26,7 +26,10 @@ export const UserDetailsSchema = new mongoose.Schema({
   createdDate: { type: Number },
   modifiedDate: { type: Number },
   status: { type: Number },
-  adminId: { type: mongoose.Types.ObjectId, require: true, ref: "admindetail" }
+  adminId: { type: mongoose.Types.ObjectId, require: true, ref: "admindetail" },
+  // May this user change eBay (revise / relist) when restocking? Set on the website's
+  // Users screen. Absent = no.
+  canUpdateEbay: { type: Boolean, default: false }
 });
 
 export const AdminloginSchema = new mongoose.Schema({

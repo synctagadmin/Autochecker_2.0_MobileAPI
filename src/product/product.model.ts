@@ -186,3 +186,19 @@ export const SuperSeededPartDetails = new mongoose.Schema({
     createdDate: { type: Number },
     modifiedDate: { type: Number }
 });
+
+/**
+ * One restock request from the app, by the requestId the app generates. A retry with the
+ * same requestId (a phone on a poor connection sends twice) gets the first answer back
+ * instead of adding the stock again. `status`: pending while it runs, done when answered.
+ */
+export const MobileRestockRequestSchema = new mongoose.Schema({
+    requestId: { type: String, required: true },
+    userId: { type: String },
+    productId: { type: String },
+    status: { type: String },
+    response: { type: Object },
+    createdDate: { type: Number },
+    modifiedDate: { type: Number },
+}, { collection: 'mobilerestockrequests', versionKey: false });
+MobileRestockRequestSchema.index({ requestId: 1 }, { unique: true });

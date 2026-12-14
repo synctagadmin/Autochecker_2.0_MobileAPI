@@ -33,10 +33,11 @@ describe('partSearch order', () => {
         }
     });
 
-    it('answers the same four fields as before', async () => {
+    // The four fields as before, plus lastListedDate for the restock screen (2026-12-14).
+    it('answers the same four fields as before, plus when it was last listed', async () => {
         const { svc, seen } = serviceCapturing();
         await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         const last = seen[0][seen[0].length - 1];
-        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1 });
+        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, lastListedDate: '$itemUploadDate' });
     });
 });

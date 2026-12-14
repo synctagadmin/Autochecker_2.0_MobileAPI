@@ -298,7 +298,10 @@ export class UsersService {
       isProfileUpdated: userDetails.isProfileUpdated,
       jobTitle: userDetails.jobTitle,
       adminId: userDetails.adminId,
-      displayName: userDetails.displayName
+      displayName: userDetails.displayName,
+      // Whether the app should offer the eBay quantity on restock. Asked again on every
+      // restock (product/restockCheck, product/updateProduct), so a change takes effect at once.
+      canUpdateEbay: userDetails.canUpdateEbay === true
 
     }
 

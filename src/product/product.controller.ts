@@ -84,12 +84,23 @@ export class productController {
         return encryptData(JSON.stringify(resultProfile));
     }
 
+    // Restock. Optional ebayQuantity + requestId also update eBay (product.service updateProduct);
+    // without them this is the stock-only save every app version sends.
     @Post('updateProduct')
     @UseGuards(JwtAuthGuard)
     async UpdateLocation(@Body() userDetailsDto: MobileInputRequest, @Request() req) {
         var post = JSON.parse(decryptData(userDetailsDto.key));
-        var resultProfile = await this.productService.updateLocation(post, req.user.userId);
+        var resultProfile = await this.productService.updateProduct(post, req.user.userId);
         return encryptData(JSON.stringify(resultProfile));
+    }
+
+    // Asked when the user taps Next on a restock: may eBay change, and to what quantity?
+    @Post('restockCheck')
+    @UseGuards(JwtAuthGuard)
+    async RestockCheck(@Body() userDetailsDto: MobileInputRequest, @Request() req) {
+        var post = JSON.parse(decryptData(userDetailsDto.key));
+        var result = await this.productService.restockCheck(post, req.user.userId);
+        return encryptData(JSON.stringify(result));
     }
 
 
