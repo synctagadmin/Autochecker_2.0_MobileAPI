@@ -11,6 +11,7 @@ import { decryptData, encryptData } from '../util/utils';
 import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './scrape-title';
 import { isPartId } from './part-id';
 import { statusLabel } from './status-label';
+import { readStatusFilter, statusCondition } from './status-filter';
 import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
 
 import { SettingService } from 'src/setting/setting.service';
@@ -486,6 +487,9 @@ export class productService {
         let postclapLists;
         let searchValue = searchText.partNo;
         let numericSearchValue = searchValue.replace(/^0+/, "");
+        // Only these statuses when the app sends filteredStatusCode; NA / empty / absent
+        // means no filter. A bad value is a 400, before the database is asked.
+        const statusFilter = readStatusFilter(searchText.filteredStatusCode);
         // emptyLocation is skipped for now: every request runs the normal search below, whatever
         // the app sends. With emptyLocation == true this used to return only parts with
         // status >= 2, no serial number and a location other than 'NA' / ''. To bring it back,
@@ -515,7 +519,7 @@ export class productService {
                 partMake: { $regex: searchText.brand, $options: 'i' },
                 partTitle: { $regex: searchText.partTitle, $options: 'i' },
                 userId: room_condition,
-                status: { $nin: [-2, -1, 8] }
+                status: statusCondition(statusFilter)
             })
                 .sort({ createdDate: 'desc' }).skip(skip).limit(searchText.paginator.pageSize + 1);
         // }
