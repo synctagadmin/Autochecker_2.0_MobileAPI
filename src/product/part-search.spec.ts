@@ -33,10 +33,26 @@ describe('partSearch order', () => {
         }
     });
 
-    it('answers the same four fields as before', async () => {
+    it('answers the same four fields as before, carrying autoRelisted only for the label', async () => {
         const { svc, seen } = serviceCapturing();
         await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         const last = seen[0][seen[0].length - 1];
-        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1 });
+        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1 });
+    });
+
+    it('each row gets the status label and colours, and autoRelisted is not passed on', async () => {
+        const svc = Object.create(ProductService.prototype) as ProductService;
+        (svc as any).usersService = { ValidateUser: jest.fn().mockResolvedValue({ _id: 'u1' }) };
+        (svc as any).ProductDetails = {
+            aggregate: jest.fn().mockResolvedValue([
+                { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, autoRelisted: true },
+                { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5 },
+            ]),
+        };
+        const reply: any = await svc.partSearch({ partNo: '63101W060P' }, 'u1');
+        expect(reply.data).toEqual([
+            { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, statusText: 'Re6M', statusColor: '#0000FF' },
+            { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5, statusText: 'Ended', statusColor: '#0000FF' },
+        ]);
     });
 });

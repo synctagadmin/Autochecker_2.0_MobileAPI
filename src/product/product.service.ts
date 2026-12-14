@@ -10,6 +10,7 @@ import { BASE64String, encryptDataAccount, getDate, getSuccess, randomString, sl
 import { decryptData, encryptData } from '../util/utils';
 import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './scrape-title';
 import { isPartId } from './part-id';
+import { statusLabel } from './status-label';
 import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
 
 import { SettingService } from 'src/setting/setting.service';
@@ -517,7 +518,7 @@ export class productService {
                 status: { $nin: [-2, -1, 8] }
             })
                 .sort({ createdDate: 'desc' }).skip(skip).limit(searchText.paginator.pageSize + 1);
-        }
+        // }
 
         let lastPaginateKey = 0;
         let previousPaginateKey = 0;
@@ -571,7 +572,9 @@ export class productService {
                     uuid: value.uuid && value.uuid != '' ? value.uuid : 'NA',
                     availableQuantity: value.availableQuantity,
                     ebayQuantity: value.ebayQuantity,
-                    totalQuantity: value.totalQuantity
+                    totalQuantity: value.totalQuantity,
+                    // The website's label and badge colours for this status (status-label.ts).
+                    ...statusLabel(value.status, value.autoRelisted)
                 });
             }
         }));
@@ -933,7 +936,8 @@ export class productService {
                     uuid: element.uuid == null || element.uuid == undefined ? 'NA' : element.uuid,
                     availableQuantity: element.availableQuantity,
                     ebayQuantity: element.ebayQuantity,
-                    totalQuantity: element.totalQuantity
+                    totalQuantity: element.totalQuantity,
+                    ...statusLabel(element.status, element.autoRelisted)
                 }
                 await getuuidTableList.push(uuidData)
             }
@@ -1086,6 +1090,8 @@ export class productService {
         detail.finish = toNameList(detail.finish);
         // Same zero-default as the list response, so a part looks the same on both screens.
         for (const f of ['lbs', 'oz', 'length', 'width', 'height']) detail[f] = numberOrZero(detail[f]);
+        // The website's label and badge colours for this status, as /product/list gives them.
+        Object.assign(detail, statusLabel(detail.status, detail.autoRelisted));
         return detail;
     }
 
@@ -1549,10 +1555,13 @@ export class productService {
                 // (measured on production, 2026-12-07). Reply shape unchanged.
                 // Trimmed BEFORE the sort, keeping createdDate: a broad prefix can match
                 // thousands of parts, and sorting whole documents would hold them all in memory.
-                { $project: { partNumberTrim: 1, condition: 1, status: 1, createdDate: 1 } },
+                { $project: { partNumberTrim: 1, condition: 1, status: 1, autoRelisted: 1, createdDate: 1 } },
                 { $sort: { createdDate: -1, _id: -1 } },
-                { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1 } },
+                { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1 } },
             ]);
+            // The website's label and badge colours per row. autoRelisted was carried only to
+            // tell Re6M from Relisted; the reply keeps its old fields plus these two.
+            result = result.map(({ autoRelisted, ...row }) => ({ ...row, ...statusLabel(row.status, autoRelisted) }));
 
             console.log('result', result);
             // let getColorCode = await result.map(async(x: any) => {
