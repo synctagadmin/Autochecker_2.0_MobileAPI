@@ -36,23 +36,20 @@ const BY_STATUS: Record<number, StatusLabel> = {
 };
 
 /**
- * Every status the app can meet, with its label and colour - sent once in the settings
+ * The statuses 0-7, one entry each, with label and colour - sent once in the settings
  * reply (GET /setting/id/:Type) so the app can build a legend or colour a status it gets
  * without a label. Built from statusLabel() itself, so it cannot disagree with the rows.
- * Re6M is status 4 with autoRelisted: true.
+ *
+ * Left out on purpose (Sabarish, 2026-12-14): the Re6M variant of 4 and the legacy 8. The
+ * part rows still label them - "Re6M" for 4 + autoRelisted, "Inventory" for 8 - this list
+ * just does not offer them as entries of their own.
  */
 export interface StatusListEntry extends StatusLabel {
     status: number;
-    autoRelisted?: boolean;
 }
 
 export function statusList(): StatusListEntry[] {
-    const entries: StatusListEntry[] = [];
-    for (const status of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
-        entries.push({ status, ...statusLabel(status) });
-        if (status === 4) entries.push({ status, autoRelisted: true, ...statusLabel(status, true) });
-    }
-    return entries;
+    return [0, 1, 2, 3, 4, 5, 6, 7].map((status) => ({ status, ...statusLabel(status) }));
 }
 
 /** 0, 1, 8 and anything unknown are "Inventory", as on the website. */
