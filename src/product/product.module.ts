@@ -4,7 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { UsersModule } from 'src/users/users.module';
 import { productController } from './product.controller';
-import { FilteredStockSchema, ProductActivitySchema, ProductDetailsSchema, ProductScrapDetailSchema, StockHistorySchema, uuids, NonFilteredStockSchema, SuperSeededPartDetails, SerialNumberLogsSchema } from './product.model';
+import { FilteredStockSchema, ProductActivitySchema, ProductDetailsSchema, ProductScrapDetailSchema, StockHistorySchema, uuids, NonFilteredStockSchema, SuperSeededPartDetails, SerialNumberLogsSchema, MobileRestockRequestSchema } from './product.model';
 import { productService } from './product.service';
 import { UserDetailsSchema } from 'src/users/users.model';
 import { SettingSchema } from '../setting/setting.model';
@@ -25,7 +25,8 @@ import { SettingSchema } from '../setting/setting.model';
       MongooseModule.forFeature([{ name: 'NonFilteredStock', schema: NonFilteredStockSchema }]),
       MongooseModule.forFeature([{ name: 'SerialNumberLogs', schema: SerialNumberLogsSchema }]),
       MongooseModule.forFeature([{ name: 'UserDetails', schema: UserDetailsSchema }]),
-      MongooseModule.forFeature([{ name: 'Setting', schema: SettingSchema }])
+      MongooseModule.forFeature([{ name: 'Setting', schema: SettingSchema }]),
+      MongooseModule.forFeature([{ name: 'MobileRestockRequest', schema: MobileRestockRequestSchema }])
     ],
     controllers: [productController],
     providers: [productService,
