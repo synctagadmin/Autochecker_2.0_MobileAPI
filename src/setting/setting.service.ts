@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { AUTO_ERRORMSG } from 'src/util/constant';
 import { getDate, getSuccess } from '../util/utils';
 import { Setting } from './setting.model';
+import { statusList } from '../product/status-label';
 const reader = require('xlsx')
 
 
@@ -45,7 +46,11 @@ export class SettingService {
       AWSAccessKey: setting.AWSAccessKey,
       AWSSecretKey: setting.AWSSecretKey,
       AWSRegion: setting.AWSRegion,
-      OCRAccountUsage: setting.OCRAccountUsage
+      OCRAccountUsage: setting.OCRAccountUsage,
+      // Every part status with the label and colour the part rows carry as statusText /
+      // statusColor (product/status-label.ts). Re6M is the status 4 entry with
+      // autoRelisted: true.
+      statusList: statusList()
     }
     return getSuccess(result);
   }
