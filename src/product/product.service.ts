@@ -485,27 +485,25 @@ export class productService {
         let postclapLists;
         let searchValue = searchText.partNo;
         let numericSearchValue = searchValue.replace(/^0+/, "");
-        if (searchText.emptyLocation == true) {
-            postclapLists = await this.ProductDetails.find({
-                boxNumber: { $regex: searchText.boxNo, $options: 'i' },
-                partMake: { $regex: searchText.brand, $options: 'i' },
-                partTitle: { $regex: searchText.partTitle, $options: 'i' },
-                userId: room_condition, status: { $gte: 2 },
-                serialNumber: { $in: ['NA', '', undefined] },
-                location: { $nin: ['NA', ''] },
-                // $or: [
-                //     { "partNumberTrim": { $regex: searchValue, $options: 'i' } },
-                //     { "partNumberTrim": { $regex: numericSearchValue, $options: 'i' } },
-                //     { "partNumberTrim": { $regex: `^0*${numericSearchValue}$` } },
-                //     { "serialNumber": { $in: ['NA', '', undefined] } },
-                //     { "location": { $nin: ['NA', ''] } }]
-                $or: [
-                    { "partNumberTrim": { $regex: searchValue, $options: 'i' } },
-                    { "partNumberTrim": { $regex: numericSearchValue, $options: 'i' } },
-                    { "partNumberTrim": { $regex: `^0*${numericSearchValue}$` } }]
-
-            }).sort({ createdDate: 'desc' }).skip(skip).limit(searchText.paginator.pageSize + 1);
-        } else {
+        // emptyLocation is skipped for now: every request runs the normal search below, whatever
+        // the app sends. With emptyLocation == true this used to return only parts with
+        // status >= 2, no serial number and a location other than 'NA' / ''. To bring it back,
+        // uncomment this block and the closing brace after the normal search.
+        // if (searchText.emptyLocation == true) {
+        //     postclapLists = await this.ProductDetails.find({
+        //         boxNumber: { $regex: searchText.boxNo, $options: 'i' },
+        //         partMake: { $regex: searchText.brand, $options: 'i' },
+        //         partTitle: { $regex: searchText.partTitle, $options: 'i' },
+        //         userId: room_condition, status: { $gte: 2 },
+        //         serialNumber: { $in: ['NA', '', undefined] },
+        //         location: { $nin: ['NA', ''] },
+        //         $or: [
+        //             { "partNumberTrim": { $regex: searchValue, $options: 'i' } },
+        //             { "partNumberTrim": { $regex: numericSearchValue, $options: 'i' } },
+        //             { "partNumberTrim": { $regex: `^0*${numericSearchValue}$` } }]
+        //
+        //     }).sort({ createdDate: 'desc' }).skip(skip).limit(searchText.paginator.pageSize + 1);
+        // } else {
             postclapLists = await this.ProductDetails.find({
                 boxNumber: { $regex: searchText.boxNo, $options: 'i' },
                 $or: [
