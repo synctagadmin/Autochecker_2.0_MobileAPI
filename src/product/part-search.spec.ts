@@ -33,11 +33,20 @@ describe('partSearch order', () => {
         }
     });
 
-    it('answers the same four fields as before, carrying autoRelisted only for the label', async () => {
+    // The four fields as before, plus lastListedDate for the restock screen (2026-12-14);
+    // autoRelisted rides along only to pick the Re6M label and is dropped from the reply.
+    it('answers the same four fields as before, plus when it was last listed', async () => {
         const { svc, seen } = serviceCapturing();
         await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         const last = seen[0][seen[0].length - 1];
-        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1 });
+        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1, lastListedDate: '$itemUploadDate' });
+    });
+
+    it('the first trim keeps itemUploadDate, so lastListedDate has something to read', async () => {
+        const { svc, seen } = serviceCapturing();
+        await svc.partSearch({ partNo: '63101W060P' }, 'u1');
+        const first = seen[0].find((s: any) => s.$project);
+        expect(first.$project.itemUploadDate).toBe(1);
     });
 
     it('each row gets the status label and colours, and autoRelisted is not passed on', async () => {
