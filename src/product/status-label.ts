@@ -36,7 +36,7 @@ const BY_STATUS: Record<number, StatusLabel> = {
 };
 
 /**
- * The statuses 0-7, one entry each, with label and colour - sent once in the settings
+ * The statuses 1-7, one entry each, with label and colour - sent once in the settings
  * reply (GET /setting/id/:Type) so the app can build a legend or colour a status it gets
  * without a label. Built from statusLabel() itself, so it cannot disagree with the rows.
  *
@@ -49,7 +49,9 @@ export interface StatusListEntry extends StatusLabel {
 }
 
 export function statusList(): StatusListEntry[] {
-    return [0, 1, 2, 3, 4, 5, 6, 7].map((status) => ({ status, ...statusLabel(status) }));
+    // No 0: "Inventory" is offered once, as 1, and filtering on 1 returns the 0s too
+    // (status-filter.ts). Part rows still label a 0 "Inventory".
+    return [1, 2, 3, 4, 5, 6, 7].map((status) => ({ status, ...statusLabel(status) }));
 }
 
 /** 0, 1, 8 and anything unknown are "Inventory", as on the website. */
