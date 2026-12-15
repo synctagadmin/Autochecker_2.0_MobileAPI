@@ -10,7 +10,7 @@ describe('filteredStatusCode: reading the value', () => {
     it.each([
         [2, [2]],
         ['2', [2]],
-        [0, [0]],
+        [1, [1]],
         [7, [7]],
         [[2, 3], [2, 3]],
         [['2', '3'], [2, 3]],
@@ -21,7 +21,7 @@ describe('filteredStatusCode: reading the value', () => {
         expect(readStatusFilter(v)).toEqual(want);
     });
 
-    it.each([8, -1, -2, '8', 'abc', 2.5, '2.5', '2,9', [2, 'x'], true])('%p is refused with a 400', (v) => {
+    it.each([0, '0', '0,1', 8, -1, -2, '8', 'abc', 2.5, '2.5', '2,9', [2, 'x'], true])('%p is refused with a 400', (v) => {
         expect(() => readStatusFilter(v)).toThrow(BadRequestException);
     });
 });
@@ -33,6 +33,11 @@ describe('filteredStatusCode: the status condition', () => {
 
     it('with a filter matches exactly those statuses, stored as number or text', () => {
         expect(statusCondition([2, 3])).toEqual({ $in: [2, 3, '2', '3'] });
+    });
+
+    it('1 (Inventory) also returns the parts stored as 0', () => {
+        expect(statusCondition([1])).toEqual({ $in: [0, 1, '0', '1'] });
+        expect(statusCondition([1, 6])).toEqual({ $in: [0, 1, 6, '0', '1', '6'] });
     });
 });
 
@@ -65,6 +70,11 @@ describe('product/list with filteredStatusCode', () => {
     it('a status asks only for that status', async () => {
         const { query } = await run({ filteredStatusCode: 6 });
         expect(query.status).toEqual({ $in: [6, '6'] });
+    });
+
+    it('1 asks for inventory stored as 0 and as 1', async () => {
+        const { query } = await run({ filteredStatusCode: '1' });
+        expect(query.status).toEqual({ $in: [0, 1, '0', '1'] });
     });
 
     it('several statuses ask for each of them', async () => {

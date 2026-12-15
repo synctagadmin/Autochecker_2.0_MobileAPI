@@ -2,9 +2,8 @@ import { SettingService } from './setting.service';
 import { statusLabel, statusList } from '../product/status-label';
 
 describe('settings: status list for the app', () => {
-    it('lists statuses 0-7 once each: no Re6M entry, no status 8', () => {
+    it('lists statuses 1-7 once each: Inventory only as 1, no Re6M entry, no status 8', () => {
         expect(statusList()).toEqual([
-            { status: 0, statusText: 'Inventory', statusColor: '#ff0000' },
             { status: 1, statusText: 'Inventory', statusColor: '#ff0000' },
             { status: 2, statusText: 'Listed', statusColor: '#FFFF00' },
             { status: 3, statusText: 'Revised', statusColor: '#FFFF00' },
