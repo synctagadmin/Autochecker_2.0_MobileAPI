@@ -14,6 +14,7 @@ import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './sc
 import { isPartId } from './part-id';
 import { statusLabel } from './status-label';
 import { readStatusFilter, statusCondition } from './status-filter';
+import { compareNewestFirst, listSort, readDateOrder } from './list-order';
 import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
 
 import { SettingService } from 'src/setting/setting.service';
@@ -493,6 +494,9 @@ export class productService {
         // Only these statuses when the app sends filteredStatusCode; NA / empty / absent
         // means no filter. A bad value is a 400, before the database is asked.
         const statusFilter = readStatusFilter(searchText.filteredStatusCode);
+        // Which date the list is sorted on, newest first: 1 / absent / NA = created (the
+        // default), 2 = modified. A bad value is a 400, like filteredStatusCode.
+        const dateField = readDateOrder(searchText.filteredDateOrder);
         // emptyLocation is skipped for now: every request runs the normal search below, whatever
         // the app sends. With emptyLocation == true this used to return only parts with
         // status >= 2, no serial number and a location other than 'NA' / ''. To bring it back,
@@ -524,7 +528,7 @@ export class productService {
                 userId: room_condition,
                 status: statusCondition(statusFilter)
             })
-                .sort({ createdDate: 'desc' }).skip(skip).limit(searchText.paginator.pageSize + 1);
+                .sort(listSort(dateField)).skip(skip).limit(searchText.paginator.pageSize + 1);
         // }
 
         let lastPaginateKey = 0;
@@ -595,9 +599,9 @@ export class productService {
             previousPaginateKey = searchText.paginator.nextPage - 1;
         }
         var result = {
-            list: await clapList.sort(function (a, b) {
-                return b.createdDate - a.createdDate;
-            }),
+            // The rows are pushed from parallel callbacks, so put them back in the order the
+            // database returned - on the same date the app asked for.
+            list: clapList.sort(compareNewestFirst(dateField)),
             paginator: {
                 pageSize: searchText.paginator.pageSize,
                 pageNumber: searchText.paginator.nextPage + 1,
