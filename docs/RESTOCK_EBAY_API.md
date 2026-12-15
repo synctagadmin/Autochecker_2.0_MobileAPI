@@ -31,8 +31,8 @@ Reply `data`:
 | `canUpdateEbay` | false: this user may not change eBay; show no eBay field |
 | `action` | `revise`, `relist`, or `none` (eBay will not be changed) |
 | `ebayEditable` | false: show the eBay quantity **read-only** (e.g. a pending order) |
-| `message` | say this to the user when `action` is `none` or `ebayEditable` is false |
-| `code` | `OK`, `ORDER_PENDING`, `EBAY_UNAVAILABLE`, `NOT_LISTED`, `NO_ITEM_ID` |
+| `message` | say this to the user when `action` is `none` or `ebayEditable` is false. It can also be set on a `revise`: a note to show beside the field (eBay could not report the item's orders, so AutoChecker's order records were checked instead) |
+| `code` | `OK`, `ORDER_PENDING`, `EBAY_UNAVAILABLE` (try later), `NOT_ON_EBAY` (eBay does not know the item: do not retry), `NOT_LISTED`, `NO_ITEM_ID` |
 | `currentEbayQuantity` | what eBay has now (0 for an ended listing) |
 | `minEbayQuantity`, `maxEbayQuantity` | the allowed range for the eBay quantity |
 | `suggestedEbayQuantity` | a starting value for the field |
