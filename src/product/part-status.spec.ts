@@ -107,3 +107,37 @@ describe('toNameList', () => {
         expect(toNameList(',')).toEqual([]);
     });
 });
+
+describe('partStatus: box, dates, status label and the eBay permission (2026-12-15)', () => {
+    const SWITCH = process.env.MOBILE_EBAY_UPDATES;
+    afterEach(() => { if (SWITCH === undefined) delete process.env.MOBILE_EBAY_UPDATES; else process.env.MOBILE_EBAY_UPDATES = SWITCH; });
+    const withPermission = (svc: any, allowed: boolean) => {
+        svc.userDetailsModel = { findById: () => ({ select: () => ({ lean: () => ({ exec: async () => ({ canUpdateEbay: allowed }) }) }) }) };
+        return svc;
+    };
+
+    it('sends the box, both dates, statusText and statusColor', async () => {
+        const { svc } = serviceFinding({ ...ORIGINAL_APP_PART, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200 });
+        const res: any = await withPermission(svc, true).findpartDetails({ id: '63101W060P' }, 'u1');
+        expect(res.data).toMatchObject({ boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, statusText: 'Ended', statusColor: '#0000FF' });
+    });
+
+    it('a part missing them still answers "" / 0', async () => {
+        const { svc } = serviceFinding(ORIGINAL_APP_PART);
+        const res: any = await withPermission(svc, true).findpartDetails({ id: '63101W060P' }, 'u1');
+        expect(res.data).toMatchObject({ boxNumber: '', createdDate: 0, modifiedDate: 0 });
+    });
+
+    it('canUpdateEbay is false while MOBILE_EBAY_UPDATES is off, even for a permitted user', async () => {
+        process.env.MOBILE_EBAY_UPDATES = 'off';
+        const { svc } = serviceFinding(ORIGINAL_APP_PART);
+        const res: any = await withPermission(svc, true).findpartDetails({ id: '63101W060P' }, 'u1');
+        expect(res.data.canUpdateEbay).toBe(false);
+    });
+
+    it('with it unset (on by default), the user permission decides', async () => {
+        delete process.env.MOBILE_EBAY_UPDATES;
+        const { svc } = serviceFinding(ORIGINAL_APP_PART);
+        expect((await withPermission(svc, true).findpartDetails({ id: '63101W060P' }, 'u1') as any).data.canUpdateEbay).toBe(true);
+    });
+});

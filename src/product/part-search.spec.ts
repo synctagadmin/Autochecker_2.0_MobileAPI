@@ -39,7 +39,7 @@ describe('partSearch order', () => {
         const { svc, seen } = serviceCapturing();
         await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         const last = seen[0][seen[0].length - 1];
-        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1, lastListedDate: '$itemUploadDate' });
+        expect(last.$project).toEqual({ _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1, boxNumber: 1, createdDate: 1, modifiedDate: 1, lastListedDate: '$itemUploadDate' });
     });
 
     it('the first trim keeps itemUploadDate, so lastListedDate has something to read', async () => {
@@ -49,19 +49,27 @@ describe('partSearch order', () => {
         expect(first.$project.itemUploadDate).toBe(1);
     });
 
-    it('each row gets the status label and colours, and autoRelisted is not passed on', async () => {
+    it('each row: box, both dates, status label and colour; autoRelisted is not passed on', async () => {
         const svc = Object.create(ProductService.prototype) as ProductService;
         (svc as any).usersService = { ValidateUser: jest.fn().mockResolvedValue({ _id: 'u1' }) };
         (svc as any).ProductDetails = {
             aggregate: jest.fn().mockResolvedValue([
-                { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, autoRelisted: true },
+                { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, autoRelisted: true, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, lastListedDate: 150 },
+                // A record missing all three still answers them, "" / 0.
                 { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5 },
             ]),
         };
         const reply: any = await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         expect(reply.data).toEqual([
-            { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, statusText: 'Re6M', statusColor: '#0000FF' },
-            { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5, statusText: 'Ended', statusColor: '#0000FF' },
+            { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, lastListedDate: 150, statusText: 'Re6M', statusColor: '#0000FF' },
+            { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5, boxNumber: '', createdDate: 0, modifiedDate: 0, statusText: 'Ended', statusColor: '#0000FF' },
         ]);
+    });
+
+    it('the first trim keeps the box and both dates, so the last stage has them to pass on', async () => {
+        const { svc, seen } = serviceCapturing();
+        await svc.partSearch({ partNo: '63101W060P' }, 'u1');
+        const first = seen[0].find((s: any) => s.$project);
+        expect(first.$project).toMatchObject({ boxNumber: 1, createdDate: 1, modifiedDate: 1 });
     });
 });
