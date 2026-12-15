@@ -46,7 +46,11 @@ export class AuthService {
         location: result.location,
         gender: result.gender,
         dob: result.dob,
-        jobTitle: result.jobTitle
+        jobTitle: result.jobTitle,
+        // Whether to offer the eBay quantity on restock (getUserProfile works it out, with
+        // the MOBILE_EBAY_UPDATES switch). As at sign-in: partStatus and restockCheck carry
+        // the current value. Promised by docs/RESTOCK_EBAY_API.md but left out until 2026-12-15.
+        canUpdateEbay: result.canUpdateEbay === true,
       };
 
 
