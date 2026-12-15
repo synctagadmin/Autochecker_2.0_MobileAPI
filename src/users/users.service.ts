@@ -10,6 +10,7 @@ import { BASE64String, getDate, getSuccess, randomString } from '../util/utils';
 import { decryptData, encryptData } from '../util/utils';
 
 import { SettingService } from 'src/setting/setting.service';
+import { mobileEbayUpdatesEnabled } from 'src/product/ebay-switch';
 
 export type User = any;
 
@@ -301,7 +302,8 @@ export class UsersService {
       displayName: userDetails.displayName,
       // Whether the app should offer the eBay quantity on restock. Asked again on every
       // restock (product/restockCheck, product/updateProduct), so a change takes effect at once.
-      canUpdateEbay: userDetails.canUpdateEbay === true
+      // Off for everyone while MOBILE_EBAY_UPDATES is off (product/ebay-switch.ts).
+      canUpdateEbay: mobileEbayUpdatesEnabled() && userDetails.canUpdateEbay === true
 
     }
 

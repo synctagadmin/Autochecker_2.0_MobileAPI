@@ -82,6 +82,11 @@ back and nothing is added twice.
 
 ## Server settings (for deployment)
 
+**On/off for everyone:** `MOBILE_EBAY_UPDATES` on MobileAPI: `1` = on (also when unset), `0` = off. Off means:
+`canUpdateEbay` is false everywhere (login, `partStatus`, `restockCheck`), so the app shows no eBay
+field, and an `updateProduct` that still sends `ebayQuantity` gets a 403. Stock-only restocks keep
+working.
+
 MobileAPI: `ADMIN_API_URL` (AdminAPI as MobileAPI reaches it, e.g. `http://127.0.0.1:3003/adminapi/`)
 and `MOBILE_SERVICE_KEY`. AdminAPI: the same `MOBILE_SERVICE_KEY` (24+ characters). Without
 the key, every eBay request is refused and stock-only restocks work as before.

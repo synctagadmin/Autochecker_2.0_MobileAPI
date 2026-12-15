@@ -15,6 +15,7 @@ import { isPartId } from './part-id';
 import { statusLabel } from './status-label';
 import { readStatusFilter, statusCondition } from './status-filter';
 import { compareNewestFirst, listSort, readDateOrder } from './list-order';
+import { EBAY_UPDATES_OFF_MESSAGE, mobileEbayUpdatesEnabled } from './ebay-switch';
 import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
 
 import { SettingService } from 'src/setting/setting.service';
@@ -1083,6 +1084,10 @@ export class productService {
         detail.canUpdateEbay = await this.canUpdateEbay(userId);
         if (!detail.serialNumber) detail.serialNumber = 'NA';
         if (!detail.uuid) detail.uuid = 'NA';
+        // Always present, so the app never has to guard for them (2026-12-15).
+        if (detail.boxNumber === undefined || detail.boxNumber === null) detail.boxNumber = '';
+        if (detail.createdDate === undefined || detail.createdDate === null) detail.createdDate = 0;
+        if (detail.modifiedDate === undefined || detail.modifiedDate === null) detail.modifiedDate = 0;
 
         return getSuccess(detail);
     }
@@ -1528,8 +1533,12 @@ export class productService {
 
     // ── restock -> eBay ────────────────────────────────────────────────────────
 
-    /** The user's eBay permission, read now. Any failure to read it means no. */
+    /**
+     * The user's eBay permission, read now. Any failure to read it means no, and so does the
+     * server-wide MOBILE_EBAY_UPDATES switch being off (ebay-switch.ts).
+     */
     async canUpdateEbay(userId: string): Promise<boolean> {
+        if (!mobileEbayUpdatesEnabled()) return false;
         try {
             const u: any = await this.userDetailsModel.findById(userId).select({ canUpdateEbay: 1 }).lean().exec();
             return u?.canUpdateEbay === true;
@@ -1549,7 +1558,10 @@ export class productService {
         const id = String(userInfo?.id ?? '').trim();
         if (!id) throw new HttpException('The part id is required.', HttpStatus.BAD_REQUEST);
         if (!(await this.canUpdateEbay(userId))) {
-            return getSuccess({ canUpdateEbay: false, action: 'none', ebayEditable: false, message: 'You are not allowed to change eBay. The stock is added to the inventory only.' });
+            const message = mobileEbayUpdatesEnabled()
+                ? 'You are not allowed to change eBay. The stock is added to the inventory only.'
+                : EBAY_UPDATES_OFF_MESSAGE;
+            return getSuccess({ canUpdateEbay: false, action: 'none', ebayEditable: false, message });
         }
         let decision;
         try {
@@ -1595,7 +1607,9 @@ export class productService {
         let answer: any;
         try {
             if (req.ebayQuantity !== null) {
-                if (!(await this.canUpdateEbay(userId))) throw new HttpException('You are not allowed to change eBay.', HttpStatus.FORBIDDEN);
+                if (!(await this.canUpdateEbay(userId))) {
+                    throw new HttpException(mobileEbayUpdatesEnabled() ? 'You are not allowed to change eBay.' : EBAY_UPDATES_OFF_MESSAGE, HttpStatus.FORBIDDEN);
+                }
                 let decision;
                 try {
                     decision = await adminRestock.check(String(userInfo.id), req.addQuantity);
@@ -1674,14 +1688,22 @@ export class productService {
                 // (measured on production, 2026-12-07). Reply shape unchanged.
                 // Trimmed BEFORE the sort, keeping createdDate: a broad prefix can match
                 // thousands of parts, and sorting whole documents would hold them all in memory.
-                { $project: { partNumberTrim: 1, condition: 1, status: 1, autoRelisted: 1, createdDate: 1, itemUploadDate: 1 } },
+                { $project: { partNumberTrim: 1, condition: 1, status: 1, autoRelisted: 1, createdDate: 1, modifiedDate: 1, boxNumber: 1, itemUploadDate: 1 } },
                 { $sort: { createdDate: -1, _id: -1 } },
                 // lastListedDate: when it last went on eBay (seconds), for the restock screen; absent if never.
-                { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1, lastListedDate: '$itemUploadDate' } },
+                // boxNumber, createdDate, modifiedDate for the app (2026-12-15).
+                { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1, boxNumber: 1, createdDate: 1, modifiedDate: 1, lastListedDate: '$itemUploadDate' } },
             ]);
             // The website's label and badge colours per row. autoRelisted was carried only to
             // tell Re6M from Relisted; the reply keeps its old fields plus these two.
-            result = result.map(({ autoRelisted, ...row }) => ({ ...row, ...statusLabel(row.status, autoRelisted) }));
+            // The three are always present, "" / 0 when a record has none, as partStatus does.
+            result = result.map(({ autoRelisted, ...row }) => ({
+                ...row,
+                boxNumber: row.boxNumber ?? '',
+                createdDate: row.createdDate ?? 0,
+                modifiedDate: row.modifiedDate ?? 0,
+                ...statusLabel(row.status, autoRelisted),
+            }));
 
             console.log('result', result);
             // let getColorCode = await result.map(async(x: any) => {

@@ -40,7 +40,10 @@ function service(opts: { canUpdateEbay?: boolean; existing?: any } = {}) {
 
 const body = (over: any = {}) => ({ id: '64b0c0ffee0000000000abcd', partQuantity: 3, ebayQuantity: 5, requestId: 'req-0001-abcd', ...over });
 
+// The server-wide switch is ON for these tests; its OFF behaviour has its own block below.
+const SWITCH = process.env.MOBILE_EBAY_UPDATES;
 beforeEach(() => {
+    process.env.MOBILE_EBAY_UPDATES = 'on';
     check.mockReset().mockResolvedValue(REVISE);
     apply.mockReset().mockResolvedValue({ status: true, action: 'revise', ebayUpdated: true, ebayQuantity: 5, message: 'eBay now has 5.' });
 });
@@ -154,6 +157,45 @@ describe('restockCheck', () => {
         check.mockRejectedValue(new Error('down'));
         const { svc } = service();
         expect((await svc.restockCheck({ id: 'p1' }, 'u1')).data).toMatchObject({ ebayEditable: false, code: 'EBAY_UNAVAILABLE' });
+    });
+});
+
+describe('MOBILE_EBAY_UPDATES: on by default, off hides eBay and the server refuses it', () => {
+    afterAll(() => { if (SWITCH === undefined) delete process.env.MOBILE_EBAY_UPDATES; else process.env.MOBILE_EBAY_UPDATES = SWITCH; });
+
+    it.each(['off', 'OFF', ' off ', 'false', '0', 'no'])('%p switches it off even for a permitted user', async (value) => {
+        process.env.MOBILE_EBAY_UPDATES = value;
+        const { svc } = service({ canUpdateEbay: true });
+        expect(await svc.canUpdateEbay('u1')).toBe(false);
+    });
+
+    it.each([undefined, '', 'on', 'ON', 'true', '1', 'yes'])('%p (on by default) lets the user permission decide', async (value) => {
+        if (value === undefined) delete process.env.MOBILE_EBAY_UPDATES; else process.env.MOBILE_EBAY_UPDATES = value;
+        expect(await service({ canUpdateEbay: true }).svc.canUpdateEbay('u1')).toBe(true);
+        expect(await service({ canUpdateEbay: false }).svc.canUpdateEbay('u1')).toBe(false);
+    });
+
+    it('restockCheck says it is switched off, and AdminAPI is not asked', async () => {
+        process.env.MOBILE_EBAY_UPDATES = 'off';
+        const res = await service().svc.restockCheck({ id: 'p1', partQuantity: 2 }, 'u1');
+        expect(res.data).toMatchObject({ canUpdateEbay: false, action: 'none', ebayEditable: false });
+        expect(res.data.message).toMatch(/switched off/);
+        expect(check).not.toHaveBeenCalled();
+    });
+
+    it('updateProduct with an eBay quantity is refused (403) and adds nothing', async () => {
+        process.env.MOBILE_EBAY_UPDATES = 'off';
+        const { svc } = service();
+        await expect(svc.updateProduct(body(), 'u1')).rejects.toMatchObject({ status: 403 });
+        expect(svc.updateLocation).not.toHaveBeenCalled();
+        expect(apply).not.toHaveBeenCalled();
+    });
+
+    it('a stock-only restock still works', async () => {
+        process.env.MOBILE_EBAY_UPDATES = 'off';
+        const { svc } = service();
+        await svc.updateProduct(body({ ebayQuantity: undefined, requestId: undefined }), 'u1');
+        expect(svc.updateLocation).toHaveBeenCalled();
     });
 });
 
