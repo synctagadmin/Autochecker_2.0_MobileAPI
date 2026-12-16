@@ -5,13 +5,13 @@ describe('settings: status list for the app', () => {
     it('lists 1-7 once each, Inventory only as 1, and Re6M as code 8 after Relisted', () => {
         expect(statusList()).toEqual([
             { status: 1, statusText: 'Inventory', statusColor: '#ff0000' },
-            { status: 2, statusText: 'Listed', statusColor: '#FDE68A' },
-            { status: 3, statusText: 'Revised', statusColor: '#BAE6FD' },
-            { status: 4, statusText: 'Relisted', statusColor: '#C7D2FE' },
-            { status: 8, statusText: 'Re6M', statusColor: '#E9D5FF' },
-            { status: 5, statusText: 'Ended', statusColor: '#E2E8F0' },
-            { status: 6, statusText: 'Sold', statusColor: '#A7F3D0' },
-            { status: 7, statusText: 'Deleted', statusColor: '#FECDD3' },
+            { status: 2, statusText: 'Listed', statusColor: '#F59E0B' },
+            { status: 3, statusText: 'Revised', statusColor: '#0EA5E9' },
+            { status: 4, statusText: 'Relisted', statusColor: '#6366F1' },
+            { status: 8, statusText: 'Re6M', statusColor: '#A855F7' },
+            { status: 5, statusText: 'Ended', statusColor: '#64748B' },
+            { status: 6, statusText: 'Sold', statusColor: '#10B981' },
+            { status: 7, statusText: 'Deleted', statusColor: '#F43F5E' },
         ]);
     });
 

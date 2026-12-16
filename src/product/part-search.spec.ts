@@ -61,8 +61,8 @@ describe('partSearch order', () => {
         };
         const reply: any = await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         expect(reply.data).toEqual([
-            { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, lastListedDate: 150, statusText: 'Re6M', statusColor: '#E9D5FF', statusDate: 200 },
-            { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5, boxNumber: '', createdDate: 0, modifiedDate: 0, statusText: 'Ended', statusColor: '#E2E8F0', statusDate: 0 },
+            { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, lastListedDate: 150, statusText: 'Re6M', statusColor: '#A855F7', statusDate: 200 },
+            { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5, boxNumber: '', createdDate: 0, modifiedDate: 0, statusText: 'Ended', statusColor: '#64748B', statusDate: 0 },
         ]);
     });
 
