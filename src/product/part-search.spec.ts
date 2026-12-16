@@ -49,7 +49,7 @@ describe('partSearch order', () => {
         expect(first.$project.itemUploadDate).toBe(1);
     });
 
-    it('each row: box, both dates, status label and colour; autoRelisted is not passed on', async () => {
+    it('each row: box, both dates, status label and colour, statusDate = modifiedDate; autoRelisted is not passed on', async () => {
         const svc = Object.create(ProductService.prototype) as ProductService;
         (svc as any).usersService = { ValidateUser: jest.fn().mockResolvedValue({ _id: 'u1' }) };
         (svc as any).ProductDetails = {
@@ -61,8 +61,8 @@ describe('partSearch order', () => {
         };
         const reply: any = await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         expect(reply.data).toEqual([
-            { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, lastListedDate: 150, statusText: 'Re6M', statusColor: '#A855F7' },
-            { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5, boxNumber: '', createdDate: 0, modifiedDate: 0, statusText: 'Ended', statusColor: '#94A3B8' },
+            { _id: 'a', partNumber: '63101W060P', condition: 'New', status: 4, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, lastListedDate: 150, statusText: 'Re6M', statusColor: '#A855F7', statusDate: 200 },
+            { _id: 'b', partNumber: '63101W060P', condition: 'Used', status: 5, boxNumber: '', createdDate: 0, modifiedDate: 0, statusText: 'Ended', statusColor: '#94A3B8', statusDate: 0 },
         ]);
     });
 
