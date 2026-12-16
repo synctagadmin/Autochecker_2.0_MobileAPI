@@ -119,7 +119,7 @@ describe('partStatus: box, dates, status label and the eBay permission (2026-12-
     it('sends the box, both dates, statusText and statusColor', async () => {
         const { svc } = serviceFinding({ ...ORIGINAL_APP_PART, boxNumber: 'E14192', createdDate: 100, modifiedDate: 200 });
         const res: any = await withPermission(svc, true).findpartDetails({ id: '63101W060P' }, 'u1');
-        expect(res.data).toMatchObject({ boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, statusText: 'Ended', statusColor: '#0000FF' });
+        expect(res.data).toMatchObject({ boxNumber: 'E14192', createdDate: 100, modifiedDate: 200, statusText: 'Ended', statusColor: '#94A3B8' });
     });
 
     it('a part missing them still answers "" / 0', async () => {
