@@ -48,22 +48,31 @@ const BY_STATUS: Record<number, StatusLabel> = {
 };
 
 /**
- * The statuses 1-7, one entry each, with label and colour - sent once in the settings
- * reply (GET /setting/id/:Type) so the app can build a legend or colour a status it gets
- * without a label. Built from statusLabel() itself, so it cannot disagree with the rows.
+ * The statuses the app can filter by, one entry each, with label and colour - sent once in
+ * the settings reply (GET /setting/id/:Type). `status` is the code to send back as
+ * product/list's filteredStatusCode. Built from statusLabel() itself, so it cannot disagree
+ * with the rows.
  *
- * Left out on purpose (Sabarish, 2026-12-14): the Re6M variant of 4 and the legacy 8. The
- * part rows still label them - "Re6M" for 4 + autoRelisted, "Inventory" for 8 - this list
- * just does not offer them as entries of their own.
+ * Re6M is entry 8, after Relisted (Sabarish, 2026-12-17). 8 is a FILTER CODE, the website's
+ * own: a Re6M part is stored as status 4 with autoRelisted true, and its row says status 4
+ * with statusText "Re6M". So the app should colour and label a row from the row's own
+ * statusText / statusColor, never by looking its status up in this list.
+ * Not offered: 0 ("Inventory" is offered once, as 1, and filtering on 1 returns the 0s
+ * too) and a stored legacy status 8, which part rows still label "Inventory".
  */
 export interface StatusListEntry extends StatusLabel {
     status: number;
 }
 
+const RE6M_FILTER_CODE = 8;
+
 export function statusList(): StatusListEntry[] {
-    // No 0: "Inventory" is offered once, as 1, and filtering on 1 returns the 0s too
-    // (status-filter.ts). Part rows still label a 0 "Inventory".
-    return [1, 2, 3, 4, 5, 6, 7].map((status) => ({ status, ...statusLabel(status) }));
+    const entry = (status: number): StatusListEntry => ({ status, ...statusLabel(status) });
+    return [
+        ...[1, 2, 3, 4].map(entry),
+        { status: RE6M_FILTER_CODE, ...statusLabel(4, true) },
+        ...[5, 6, 7].map(entry),
+    ];
 }
 
 /** 0, 1, 8 and anything unknown are "Inventory", as on the website. */

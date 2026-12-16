@@ -16,12 +16,12 @@ const serviceCapturing = () => {
 };
 
 describe('partSearch order', () => {
-    it('sorts on createdDate while the documents still carry it, newest first', async () => {
+    it('closest part number first (exact, then longer, A-Z), copies of one part number newest first', async () => {
         const { svc, seen } = serviceCapturing();
         await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         const pipeline = seen[0];
         const sortAt = pipeline.findIndex((s: any) => s.$sort);
-        expect(pipeline[sortAt].$sort).toEqual({ createdDate: -1, _id: -1 });
+        expect(pipeline[sortAt].$sort).toEqual({ pnLength: 1, pnSort: 1, createdDate: -1, _id: -1 });
         // Every stage before the sort that narrows fields must keep createdDate.
         for (const stage of pipeline.slice(0, sortAt)) {
             if (stage.$project) expect(stage.$project.createdDate).toBe(1);
@@ -71,5 +71,26 @@ describe('partSearch order', () => {
         await svc.partSearch({ partNo: '63101W060P' }, 'u1');
         const first = seen[0].find((s: any) => s.$project);
         expect(first.$project).toMatchObject({ boxNumber: 1, createdDate: 1, modifiedDate: 1 });
+    });
+
+    it('keeps only part numbers that BEGIN with what was typed, right after the Atlas search', async () => {
+        const { svc, seen } = serviceCapturing();
+        await svc.partSearch({ partNo: 'TEST123' }, 'u1');
+        expect(seen[0][1]).toEqual({ $match: { partNumberTrim: { $regex: '^0*TEST123', $options: 'i' } } });
+    });
+
+    it('searches the part number as it is stored: no dashes, underscores or spaces', async () => {
+        const { svc, seen } = serviceCapturing();
+        await svc.partSearch({ partNo: ' TEST-12_3 ' }, 'u1');
+        const queries = seen[0][0].$search.compound.should.map((x: any) => x.autocomplete.query);
+        expect(queries).toEqual(['TEST123', 'TEST123', '0TEST123']);
+        expect(seen[0][1].$match.partNumberTrim.$regex).toBe('^0*TEST123');
+    });
+
+    it('nothing typed: an empty list, the database is not asked', async () => {
+        const { svc, seen } = serviceCapturing();
+        const reply: any = await svc.partSearch({ partNo: ' - ' }, 'u1');
+        expect(reply.data).toEqual([]);
+        expect(seen).toHaveLength(0);
     });
 });
