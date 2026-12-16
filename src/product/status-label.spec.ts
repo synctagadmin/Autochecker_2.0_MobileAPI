@@ -5,12 +5,12 @@ describe('statusLabel: the website\'s label and colour', () => {
         [0, 'Inventory', '#ff0000'],
         [1, 'Inventory', '#ff0000'],
         [8, 'Inventory', '#ff0000'],
-        [2, 'Listed', '#FDE68A'],
-        [3, 'Revised', '#BAE6FD'],
-        [4, 'Relisted', '#C7D2FE'],
-        [5, 'Ended', '#E2E8F0'],
-        [6, 'Sold', '#A7F3D0'],
-        [7, 'Deleted', '#FECDD3'],
+        [2, 'Listed', '#F59E0B'],
+        [3, 'Revised', '#0EA5E9'],
+        [4, 'Relisted', '#6366F1'],
+        [5, 'Ended', '#64748B'],
+        [6, 'Sold', '#10B981'],
+        [7, 'Deleted', '#F43F5E'],
     ])('status %s is %s in %s', (status, text, colour) => {
         expect(statusLabel(status)).toEqual({ statusText: text, statusColor: colour });
     });
@@ -28,8 +28,8 @@ describe('statusLabel: the website\'s label and colour', () => {
     });
 
     it('splits 4 by autoRelisted: Re6M is purple, Relisted indigo', () => {
-        expect(statusLabel(4, true)).toEqual({ statusText: 'Re6M', statusColor: '#E9D5FF' });
-        expect(statusLabel(4, false).statusColor).toBe('#C7D2FE');
+        expect(statusLabel(4, true)).toEqual({ statusText: 'Re6M', statusColor: '#A855F7' });
+        expect(statusLabel(4, false).statusColor).toBe('#6366F1');
         expect(statusLabel(4, 'true').statusText).toBe('Re6M');
         expect(statusLabel(4, false).statusText).toBe('Relisted');
         expect(statusLabel(4, undefined).statusText).toBe('Relisted');
