@@ -110,11 +110,7 @@ describe('product/list with filteredStatusCode', () => {
         expect(query.autoRelisted).toEqual({ $in: [true, 'true'] });
     });
 
-    it('the part number matches from the start, not anywhere: TEST123 finds TEST12345, not XTEST123', async () => {
-        const { query } = await run({ partNo: 'TEST-123' });
-        expect(query.partNumberTrim).toEqual({ $regex: '^0*TEST123', $options: 'i' });
-        expect(query.$or).toBeUndefined();
-    });
+    // A typed part number (from the start, exact first): list-exact-first.spec.ts.
 
     it('a bad value is a 400 and the database is never asked', async () => {
         await expect(run({ filteredStatusCode: 9 })).rejects.toThrow(BadRequestException);

@@ -25,3 +25,23 @@ export function partNumberPrefix(typed: unknown): string {
 
 /** The partNumberTrim condition for a MongoDB find / $match. */
 export const partNumberCondition = (typed: unknown) => ({ $regex: partNumberPrefix(typed), $options: 'i' });
+
+/**
+ * Exact matches first (client, 2026-12-17): searching TEST123 lists TEST123 before
+ * TEST12345, whatever their dates. "Exact" follows the same rules as the search itself -
+ * case, dashes, underscores, spaces and leading zeros do not matter.
+ *
+ * The anchored pattern for an exact match, or null when nothing was typed (no ranking then).
+ */
+export function exactPartNumberPattern(typed: unknown): string | null {
+    const value = normalizePartNumber(typed);
+    if (!value) return null;
+    const withoutZeros = value.replace(/^0+/, '');
+    return withoutZeros ? `^0*${escapeRegex(withoutZeros)}$` : `^${escapeRegex(value)}$`;
+}
+
+/** Is this stored part number exactly what was typed (by the rules above)? */
+export function isExactPartNumber(typed: unknown, stored: unknown): boolean {
+    const pattern = exactPartNumberPattern(typed);
+    return pattern !== null && new RegExp(pattern, 'i').test(normalizePartNumber(stored));
+}

@@ -14,7 +14,7 @@ import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './sc
 import { isPartId } from './part-id';
 import { statusLabel } from './status-label';
 import { readStatusFilter, statusQuery } from './status-filter';
-import { normalizePartNumber, partNumberCondition } from './part-number-search';
+import { exactPartNumberPattern, isExactPartNumber, normalizePartNumber, partNumberCondition } from './part-number-search';
 import { compareNewestFirst, listSort, readDateOrder } from './list-order';
 import { EBAY_UPDATES_OFF_MESSAGE, mobileEbayUpdatesEnabled } from './ebay-switch';
 import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
@@ -516,15 +516,36 @@ export class productService {
         // } else {
             // Part number: NARROW, from the start (part-number-search.ts): "TEST123" finds
             // TEST123, TEST12345, TEST1234567 - no longer XTEST123 (client, 2026-12-17).
-            postclapLists = await this.ProductDetails.find({
+            const listQuery = {
                 boxNumber: { $regex: searchText.boxNo, $options: 'i' },
                 partNumberTrim: partNumberCondition(searchValue),
                 partMake: { $regex: searchText.brand, $options: 'i' },
                 partTitle: { $regex: searchText.partTitle, $options: 'i' },
                 userId: room_condition,
                 ...statusQuery(statusFilter)
-            })
-                .sort(listSort(dateField)).skip(skip).limit(searchText.paginator.pageSize + 1);
+            };
+            const exactPattern = exactPartNumberPattern(searchValue);
+            if (exactPattern) {
+                // A part number was typed: the exact one first (TEST123 before TEST12345),
+                // then the rest, each newest first on the chosen date (client, 2026-12-17).
+                // Ranked and paged in the database, so every page follows the same order;
+                // the records themselves are then read as before, so the reply is unchanged.
+                const ranked = await this.ProductDetails.aggregate([
+                    { $match: listQuery },
+                    { $addFields: { exactPartNumber: { $cond: [{ $regexMatch: { input: { $ifNull: ['$partNumberTrim', ''] }, regex: exactPattern, options: 'i' } }, 1, 0] } } },
+                    { $sort: { exactPartNumber: -1, ...listSort(dateField) } },
+                    { $skip: skip },
+                    { $limit: searchText.paginator.pageSize + 1 },
+                    { $project: { _id: 1 } },
+                ]);
+                const ids = ranked.map((r: any) => r._id);
+                const docs = ids.length ? await this.ProductDetails.find({ _id: { $in: ids } }) : [];
+                const byId = new Map(docs.map((d: any) => [String(d._id), d]));
+                postclapLists = ids.map((id: any) => byId.get(String(id))).filter(Boolean);
+            } else {
+                postclapLists = await this.ProductDetails.find(listQuery)
+                    .sort(listSort(dateField)).skip(skip).limit(searchText.paginator.pageSize + 1);
+            }
         // }
 
         let lastPaginateKey = 0;
@@ -597,7 +618,10 @@ export class productService {
         var result = {
             // The rows are pushed from parallel callbacks, so put them back in the order the
             // database returned - on the same date the app asked for.
-            list: clapList.sort(compareNewestFirst(dateField)),
+            // Exact part number first, as the database ranked them; then newest first.
+            list: clapList.sort((a: any, b: any) =>
+                Number(isExactPartNumber(searchValue, b.partNumber)) - Number(isExactPartNumber(searchValue, a.partNumber))
+                || compareNewestFirst(dateField)(a, b)),
             paginator: {
                 pageSize: searchText.paginator.pageSize,
                 pageNumber: searchText.paginator.nextPage + 1,
