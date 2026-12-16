@@ -30,20 +30,19 @@ Errors are plain JSON `{ statusCode, message }`; show `message`. Dates are whole
 
 ## Status codes, labels and colours
 
-The website's labels and colours (AdminUI-React `statusTone.ts`, as the 500 shade of each
-badge hue). Every part row carries its own `statusText` and `statusColor`: draw from those,
+The website's labels and colours (AdminUI-React `statusTone.ts`, each badge's text colour in dark mode). Every part row carries its own `statusText` and `statusColor`: draw from those,
 not from `status`.
 
 | code (filter / list) | `statusText` | `statusColor` | stored as |
 |---|---|---|---|
 | 1 | Inventory | `#ff0000` | status 0 or 1 |
-| 2 | Listed | `#F59E0B` | status 2 |
-| 3 | Revised | `#0EA5E9` | status 3 |
-| 4 | Relisted | `#6366F1` | status 4, not auto-relisted |
-| 8 | Re6M | `#A855F7` | status 4 with `autoRelisted: true` |
-| 5 | Ended | `#94A3B8` | status 5 |
-| 6 | Sold | `#10B981` | status 6 |
-| 7 | Deleted | `#F43F5E` | status 7 |
+| 2 | Listed | `#FDE68A` | status 2 |
+| 3 | Revised | `#BAE6FD` | status 3 |
+| 4 | Relisted | `#C7D2FE` | status 4, not auto-relisted |
+| 8 | Re6M | `#E9D5FF` | status 4 with `autoRelisted: true` |
+| 5 | Ended | `#E2E8F0` | status 5 |
+| 6 | Sold | `#A7F3D0` | status 6 |
+| 7 | Deleted | `#FECDD3` | status 7 |
 
 **Re6M is a filter code, not a stored status.** A Re6M part's row says `status: 4` with
 `statusText: "Re6M"` and the purple colour. `8` is the code the website uses for the same filter.
@@ -58,7 +57,7 @@ show the eBay quantity at all.
 
 No login needed. `data.statusList` lists the statuses the app can filter by, in display order:
 Inventory 1, Listed 2, Revised 3, Relisted 4, Re6M 8, Ended 5, Sold 6, Deleted 7. Each entry is
-`{ "status": 8, "statusText": "Re6M", "statusColor": "#A855F7" }`; send `status` back as
+`{ "status": 8, "statusText": "Re6M", "statusColor": "#E9D5FF" }`; send `status` back as
 `filteredStatusCode` on `product/list`.
 
 ## 3. Part search: `POST product/partSearch`

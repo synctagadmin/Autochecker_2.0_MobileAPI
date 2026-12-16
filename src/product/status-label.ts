@@ -7,13 +7,14 @@ import { colorCode } from '../util/constant';
  * phone and the browser name a status the same way.
  *
  * statusColor: ONE hex colour, the WEBSITE's (Sabarish, 2026-12-17: "match the website
- * colours, Ended as grey"). Each is the 500 shade of the hue the website's status badge
- * uses (AutoChecker-AdminUI-React src/pages/ecommerce/statusTone.ts), so a square in the
- * app and a badge on the Inventory page read as the same colour:
- *   Listed   amber   #F59E0B     Sold     emerald #10B981
- *   Revised  sky     #0EA5E9     Deleted  rose    #F43F5E
- *   Relisted indigo  #6366F1     Re6M     purple  #A855F7
- *   Ended    slate   #94A3B8 (grey: the website gives Ended no colour of its own)
+ * colours, Ended as grey", then "#fde68a color code they are using"). Each is the TEXT
+ * colour of the website's status badge in DARK mode, the 200 shade (AutoChecker-AdminUI-React
+ * src/pages/ecommerce/statusTone.ts, dark:text-<hue>-200) - what the Inventory page shows -
+ * so a square in the app and a badge there are the same colour:
+ *   Listed   amber   #FDE68A     Sold     emerald #A7F3D0
+ *   Revised  sky     #BAE6FD     Deleted  rose    #FECDD3
+ *   Relisted indigo  #C7D2FE     Re6M     purple  #E9D5FF
+ *   Ended    slate   #E2E8F0 (grey: the website gives Ended no colour of its own)
  * Inventory (0, 1, 8 and anything unknown) is not on the website's Inventory page and
  * keeps the app's red (colorCode.Red).
  *
@@ -27,15 +28,15 @@ export interface StatusLabel {
 
 const INVENTORY: StatusLabel = { statusText: 'Inventory', statusColor: colorCode.Red };
 
-/** The website's status colours (statusTone.ts), as the 500 shade of each hue. */
+/** The website's status colours (statusTone.ts): each badge's dark-mode text colour. */
 export const WEBSITE_STATUS_COLOUR = {
-    Listed: '#F59E0B',
-    Revised: '#0EA5E9',
-    Relisted: '#6366F1',
-    Ended: '#94A3B8',
-    Sold: '#10B981',
-    Deleted: '#F43F5E',
-    Re6M: '#A855F7',
+    Listed: '#FDE68A',
+    Revised: '#BAE6FD',
+    Relisted: '#C7D2FE',
+    Ended: '#E2E8F0',
+    Sold: '#A7F3D0',
+    Deleted: '#FECDD3',
+    Re6M: '#E9D5FF',
 } as const;
 
 const BY_STATUS: Record<number, StatusLabel> = {
