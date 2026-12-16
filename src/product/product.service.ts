@@ -13,7 +13,8 @@ import { decryptData, encryptData } from '../util/utils';
 import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './scrape-title';
 import { isPartId } from './part-id';
 import { statusLabel } from './status-label';
-import { readStatusFilter, statusCondition } from './status-filter';
+import { readStatusFilter, statusQuery } from './status-filter';
+import { normalizePartNumber, partNumberCondition } from './part-number-search';
 import { compareNewestFirst, listSort, readDateOrder } from './list-order';
 import { EBAY_UPDATES_OFF_MESSAGE, mobileEbayUpdatesEnabled } from './ebay-switch';
 import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
@@ -491,7 +492,6 @@ export class productService {
         var skip = ((searchText.paginator.nextPage * searchText.paginator.pageSize) - searchText.paginator.pageSize);
         let postclapLists;
         let searchValue = searchText.partNo;
-        let numericSearchValue = searchValue.replace(/^0+/, "");
         // Only these statuses when the app sends filteredStatusCode; NA / empty / absent
         // means no filter. A bad value is a 400, before the database is asked.
         const statusFilter = readStatusFilter(searchText.filteredStatusCode);
@@ -510,24 +510,19 @@ export class productService {
         //         userId: room_condition, status: { $gte: 2 },
         //         serialNumber: { $in: ['NA', '', undefined] },
         //         location: { $nin: ['NA', ''] },
-        //         $or: [
-        //             { "partNumberTrim": { $regex: searchValue, $options: 'i' } },
-        //             { "partNumberTrim": { $regex: numericSearchValue, $options: 'i' } },
-        //             { "partNumberTrim": { $regex: `^0*${numericSearchValue}$` } }]
+        //         partNumberTrim: partNumberCondition(searchValue),
         //
         //     }).sort({ createdDate: 'desc' }).skip(skip).limit(searchText.paginator.pageSize + 1);
         // } else {
+            // Part number: NARROW, from the start (part-number-search.ts): "TEST123" finds
+            // TEST123, TEST12345, TEST1234567 - no longer XTEST123 (client, 2026-12-17).
             postclapLists = await this.ProductDetails.find({
                 boxNumber: { $regex: searchText.boxNo, $options: 'i' },
-                $or: [
-                    { "partNumberTrim": { $regex: searchValue, $options: 'i' } },
-                    { "partNumberTrim": { $regex: numericSearchValue, $options: 'i' } },
-                    { "partNumberTrim": { $regex: `^0*${numericSearchValue}$` } }
-                ],
+                partNumberTrim: partNumberCondition(searchValue),
                 partMake: { $regex: searchText.brand, $options: 'i' },
                 partTitle: { $regex: searchText.partTitle, $options: 'i' },
                 userId: room_condition,
-                status: statusCondition(statusFilter)
+                ...statusQuery(statusFilter)
             })
                 .sort(listSort(dateField)).skip(skip).limit(searchText.paginator.pageSize + 1);
         // }
@@ -1647,8 +1642,12 @@ export class productService {
     async partSearch(userInfo: any, userId: string) {
         var new1 = await this.usersService.ValidateUser(userId);
         console.log('hi', userInfo);
-        let searchValue = userInfo.partNo;
-        let numericSearchValue = searchValue.replace(/^0+/, "");
+        // As partNumberTrim is stored: no dashes, underscores or spaces.
+        let searchValue = normalizePartNumber(userInfo.partNo);
+        // "000" has no digits left once the zeros go: search it as typed.
+        let numericSearchValue = searchValue.replace(/^0+/, "") || searchValue;
+        // Nothing to search for: an empty list (Atlas Search refuses an empty query).
+        if (!searchValue) return getSuccess([]);
         try {
             let result = await this.ProductDetails.aggregate([
                 {
@@ -1680,7 +1679,10 @@ export class productService {
 
                     }
                 },
-                // Newest first, as /product/list orders the same parts. The sort used to run
+                // Atlas autocomplete finds candidates fast but loosely; keep only the part
+                // numbers that BEGIN with what was typed (part-number-search.ts, 2026-12-17).
+                { $match: { partNumberTrim: partNumberCondition(searchValue) } },
+                // The sort used to run
                 // AFTER a $project that had already dropped createdDate, so it sorted on
                 // nothing, and the $group that followed (one group per _id - a no-op) handed
                 // the rows back in no fixed order: searching 63101W060P returned the 2023
@@ -1688,8 +1690,12 @@ export class productService {
                 // (measured on production, 2026-12-07). Reply shape unchanged.
                 // Trimmed BEFORE the sort, keeping createdDate: a broad prefix can match
                 // thousands of parts, and sorting whole documents would hold them all in memory.
-                { $project: { partNumberTrim: 1, condition: 1, status: 1, autoRelisted: 1, createdDate: 1, modifiedDate: 1, boxNumber: 1, itemUploadDate: 1 } },
-                { $sort: { createdDate: -1, _id: -1 } },
+                { $project: { partNumberTrim: 1, condition: 1, status: 1, autoRelisted: 1, createdDate: 1, modifiedDate: 1, boxNumber: 1, itemUploadDate: 1,
+                    pnLength: { $strLenCP: { $ifNull: ['$partNumberTrim', ''] } }, pnSort: { $toUpper: { $ifNull: ['$partNumberTrim', ''] } } } },
+                // The closest part number first - the exact one, then longer ones, A to Z
+                // (TEST123, TEST12345, TEST1234567) - and each part number's copies newest
+                // first, as before.
+                { $sort: { pnLength: 1, pnSort: 1, createdDate: -1, _id: -1 } },
                 // lastListedDate: when it last went on eBay (seconds), for the restock screen; absent if never.
                 // boxNumber, createdDate, modifiedDate for the app (2026-12-15).
                 { $project: { _id: 1, partNumber: '$partNumberTrim', condition: 1, status: 1, autoRelisted: 1, boxNumber: 1, createdDate: 1, modifiedDate: 1, lastListedDate: '$itemUploadDate' } },
