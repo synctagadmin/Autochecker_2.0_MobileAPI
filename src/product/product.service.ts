@@ -12,7 +12,7 @@ import { BASE64String, encryptDataAccount, getDate, getSuccess, randomString, sl
 import { decryptData, encryptData } from '../util/utils';
 import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './scrape-title';
 import { isPartId } from './part-id';
-import { statusLabel } from './status-label';
+import { autoRelistedOf, statusLabel } from './status-label';
 import { readStatusFilter, statusQuery } from './status-filter';
 import { exactPartNumberPattern, isExactPartNumber, normalizePartNumber, partNumberCondition } from './part-number-search';
 import { compareNewestFirst, listSort, readDateOrder } from './list-order';
@@ -602,7 +602,7 @@ export class productService {
                     ebayQuantity: value.ebayQuantity,
                     totalQuantity: value.totalQuantity,
                     // The website's label and badge colours for this status (status-label.ts).
-                    ...statusLabel(value.status, value.autoRelisted)
+                    ...statusLabel(value.status, autoRelistedOf(value))
                 });
             }
         }));
@@ -968,7 +968,7 @@ export class productService {
                     availableQuantity: element.availableQuantity,
                     ebayQuantity: element.ebayQuantity,
                     totalQuantity: element.totalQuantity,
-                    ...statusLabel(element.status, element.autoRelisted)
+                    ...statusLabel(element.status, autoRelistedOf(element))
                 }
                 await getuuidTableList.push(uuidData)
             }
