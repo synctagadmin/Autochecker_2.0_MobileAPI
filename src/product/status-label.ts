@@ -85,3 +85,17 @@ export function statusLabel(status: unknown, autoRelisted?: unknown): StatusLabe
     }
     return { statusText: label.statusText, statusColor: label.statusColor };
 }
+
+/**
+ * A record's autoRelisted, however it was read.
+ *
+ * MobileAPI's product schema does not declare autoRelisted (AdminAPI writes it), and
+ * Mongoose hides an undeclared field on a loaded document: doc.autoRelisted is undefined
+ * while doc.get('autoRelisted') and toObject() have it. So product/list and the UUID list,
+ * which read find() documents, labelled every Re6M part "Relisted" (reported 2026-12-17,
+ * A77EUESJBXHX). Plain objects (aggregate, toObject) are read directly.
+ */
+export function autoRelistedOf(record: any): unknown {
+    if (!record) return undefined;
+    return typeof record.get === 'function' ? record.get('autoRelisted') : record.autoRelisted;
+}
