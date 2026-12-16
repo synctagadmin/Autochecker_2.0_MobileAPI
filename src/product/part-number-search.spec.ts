@@ -1,4 +1,4 @@
-import { normalizePartNumber, partNumberCondition, partNumberPrefix } from './part-number-search';
+import { exactPartNumberPattern, isExactPartNumber, normalizePartNumber, partNumberCondition, partNumberPrefix } from './part-number-search';
 
 const matches = (typed: string, stored: string) => new RegExp(partNumberPrefix(typed), 'i').test(stored);
 
@@ -34,5 +34,25 @@ describe('part number search: narrow, from the start', () => {
         expect(partNumberPrefix('')).toBe('^');
         expect(partNumberPrefix(undefined)).toBe('^');
         expect(partNumberCondition('')).toEqual({ $regex: '^', $options: 'i' });
+    });
+});
+
+describe('part number search: exact matches first', () => {
+    it('TEST123 is exact for TEST123 (any case, dashes, leading zeros), not for TEST12345', () => {
+        expect(isExactPartNumber('TEST123', 'TEST123')).toBe(true);
+        expect(isExactPartNumber('test-123', 'TEST123')).toBe(true);
+        expect(isExactPartNumber('TEST123', 'TEST-123')).toBe(true);
+        expect(isExactPartNumber('123', '00123')).toBe(true);
+        expect(isExactPartNumber('TEST123', 'TEST12345')).toBe(false);
+    });
+
+    it('nothing typed: no exact pattern, nothing is exact', () => {
+        expect(exactPartNumberPattern('')).toBeNull();
+        expect(isExactPartNumber('', 'TEST123')).toBe(false);
+    });
+
+    it('the pattern the database ranks with', () => {
+        expect(exactPartNumberPattern('TEST-123')).toBe('^0*TEST123$');
+        expect(exactPartNumberPattern('A.B')).toBe(String.raw`^0*A\.B$`);
     });
 });
