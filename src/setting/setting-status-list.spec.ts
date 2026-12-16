@@ -5,12 +5,12 @@ describe('settings: status list for the app', () => {
     it('lists statuses 1-7 once each: Inventory only as 1, no Re6M entry, no status 8', () => {
         expect(statusList()).toEqual([
             { status: 1, statusText: 'Inventory', statusColor: '#ff0000' },
-            { status: 2, statusText: 'Listed', statusColor: '#FFFF00' },
-            { status: 3, statusText: 'Revised', statusColor: '#FFFF00' },
-            { status: 4, statusText: 'Relisted', statusColor: '#0000FF' },
-            { status: 5, statusText: 'Ended', statusColor: '#0000FF' },
-            { status: 6, statusText: 'Sold', statusColor: '#099521' },
-            { status: 7, statusText: 'Deleted on eBay', statusColor: '#A569BD' },
+            { status: 2, statusText: 'Listed', statusColor: '#F59E0B' },
+            { status: 3, statusText: 'Revised', statusColor: '#0EA5E9' },
+            { status: 4, statusText: 'Relisted', statusColor: '#6366F1' },
+            { status: 5, statusText: 'Ended', statusColor: '#94A3B8' },
+            { status: 6, statusText: 'Sold', statusColor: '#10B981' },
+            { status: 7, statusText: 'Deleted', statusColor: '#F43F5E' },
         ]);
     });
 

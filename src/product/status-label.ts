@@ -6,18 +6,19 @@ import { colorCode } from '../util/constant';
  * statusText: the website's label (AutoChecker-AdminUI-React, inventoryStatus.ts), so the
  * phone and the browser name a status the same way.
  *
- * statusColor: ONE hex colour, the app's own palette - the squares the app already draws
- * beside each part in its search dropdown (colorCode in util/constant.ts). Decided
- * 2026-12-14: app users keep the colours they know, rather than the website's badges.
- *   Red    0, 1, 8 and anything unknown (in stock)
- *   Yellow 2, 3 (listed, revised)
- *   Blue   4, 5 (relisted / Re6M, ended)
- *   Green  6 (sold)
- *   Purple 7 (deleted on eBay)
+ * statusColor: ONE hex colour, the WEBSITE's (Sabarish, 2026-12-17: "match the website
+ * colours, Ended as grey"). Each is the 500 shade of the hue the website's status badge
+ * uses (AutoChecker-AdminUI-React src/pages/ecommerce/statusTone.ts), so a square in the
+ * app and a badge on the Inventory page read as the same colour:
+ *   Listed   amber   #F59E0B     Sold     emerald #10B981
+ *   Revised  sky     #0EA5E9     Deleted  rose    #F43F5E
+ *   Relisted indigo  #6366F1     Re6M     purple  #A855F7
+ *   Ended    slate   #94A3B8 (grey: the website gives Ended no colour of its own)
+ * Inventory (0, 1, 8 and anything unknown) is not on the website's Inventory page and
+ * keeps the app's red (colorCode.Red).
  *
- * Status 4 is split by `autoRelisted` for the label only: a listing eBay relisted by itself
- * after six months is "Re6M", one a person relisted is "Relisted". Both are Blue. Only an
- * explicit true counts, as on the website.
+ * Status 4 is split by `autoRelisted`: a listing eBay relisted by itself after six months
+ * is "Re6M" (purple), one a person relisted is "Relisted" (indigo).
  */
 export interface StatusLabel {
     statusText: string;
@@ -26,13 +27,24 @@ export interface StatusLabel {
 
 const INVENTORY: StatusLabel = { statusText: 'Inventory', statusColor: colorCode.Red };
 
+/** The website's status colours (statusTone.ts), as the 500 shade of each hue. */
+export const WEBSITE_STATUS_COLOUR = {
+    Listed: '#F59E0B',
+    Revised: '#0EA5E9',
+    Relisted: '#6366F1',
+    Ended: '#94A3B8',
+    Sold: '#10B981',
+    Deleted: '#F43F5E',
+    Re6M: '#A855F7',
+} as const;
+
 const BY_STATUS: Record<number, StatusLabel> = {
-    2: { statusText: 'Listed', statusColor: colorCode.Yellow },
-    3: { statusText: 'Revised', statusColor: colorCode.Yellow },
-    4: { statusText: 'Relisted', statusColor: colorCode.Blue },
-    5: { statusText: 'Ended', statusColor: colorCode.Blue },
-    6: { statusText: 'Sold', statusColor: colorCode.Green },
-    7: { statusText: 'Deleted on eBay', statusColor: colorCode.Purple },
+    2: { statusText: 'Listed', statusColor: WEBSITE_STATUS_COLOUR.Listed },
+    3: { statusText: 'Revised', statusColor: WEBSITE_STATUS_COLOUR.Revised },
+    4: { statusText: 'Relisted', statusColor: WEBSITE_STATUS_COLOUR.Relisted },
+    5: { statusText: 'Ended', statusColor: WEBSITE_STATUS_COLOUR.Ended },
+    6: { statusText: 'Sold', statusColor: WEBSITE_STATUS_COLOUR.Sold },
+    7: { statusText: 'Deleted', statusColor: WEBSITE_STATUS_COLOUR.Deleted },
 };
 
 /**
@@ -60,7 +72,7 @@ export function statusLabel(status: unknown, autoRelisted?: unknown): StatusLabe
     const s = Number(status);
     const label = BY_STATUS[s] || INVENTORY;
     if (s === 4 && (autoRelisted === true || autoRelisted === 'true')) {
-        return { statusText: 'Re6M', statusColor: label.statusColor };
+        return { statusText: 'Re6M', statusColor: WEBSITE_STATUS_COLOUR.Re6M };
     }
     return { statusText: label.statusText, statusColor: label.statusColor };
 }
