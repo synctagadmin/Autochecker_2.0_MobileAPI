@@ -1709,6 +1709,9 @@ export class productService {
                 createdDate: row.createdDate ?? 0,
                 modifiedDate: row.modifiedDate ?? 0,
                 ...statusLabel(row.status, autoRelisted),
+                // The date the app shows beside the status: the record's last change
+                // (modifiedDate), as the client knows it (manager's decision, 2026-12-17).
+                statusDate: row.modifiedDate ?? 0,
             }));
 
             console.log('result', result);
