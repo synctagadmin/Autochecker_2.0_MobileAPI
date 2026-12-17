@@ -17,7 +17,7 @@ import { readStatusFilter, statusQuery } from './status-filter';
 import { exactPartNumberPattern, isExactPartNumber, normalizePartNumber, partNumberCondition } from './part-number-search';
 import { compareNewestFirst, listSort, readDateOrder } from './list-order';
 import { EBAY_UPDATES_OFF_MESSAGE, mobileEbayUpdatesEnabled } from './ebay-switch';
-import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero } from '../util/partFields';
+import { toStringArray, toNameList, toObjectArray, measurementFields, validatePartFields, deriveFieldChanges, mergeActivityChanges, numberOrZero, quantityActivity, AVAILABLE_QUANTITY_ACTIVITY, EBAY_QUANTITY_ACTIVITY } from '../util/partFields';
 
 import { SettingService } from 'src/setting/setting.service';
 import { UsersService } from 'src/users/users.service';
@@ -1196,7 +1196,11 @@ export class productService {
     }
 
 
-    async updateLocation(userInfo: any, userId: string) {
+    /**
+     * opts.quantityLogLater: updateProduct is about to change eBay, which moves the available
+     * quantity again, so it writes the Available Quantity row itself once the figures are final.
+     */
+    async updateLocation(userInfo: any, userId: string, opts: { quantityLogLater?: boolean } = {}) {
         // Same shape check as addProduct. Without it a payload rejected on create would
         // be accepted on edit, which is the more common path of the two.
         validatePartFields(userInfo);
@@ -1308,8 +1312,15 @@ export class productService {
             //
             // postclapLists is the pre-update document; it must stay read here, above the
             // updateOne, or the comparison is against the values just written.
+            //
+            // Available Quantity is the server's row (Id 20): the $inc above, from the record
+            // as it was.
+            const availableBefore = Number(postclapLists.availableQuantity) || 0;
             this.createActivityLog(
-                mergeActivityChanges(userInfo.changes, deriveFieldChanges(postclapLists, userInfo)),
+                [
+                    ...mergeActivityChanges(userInfo.changes, deriveFieldChanges(postclapLists, userInfo)),
+                    ...(opts.quantityLogLater ? [] : quantityActivity(AVAILABLE_QUANTITY_ACTIVITY, availableBefore, availableBefore + (Number(userInfo.partQuantity) || 0))),
+                ],
                 userId, userDetil.displayName, userInfo.id,
             );
             if (userInfo.partQuantity && +userInfo.partQuantity != 0) {
@@ -1437,6 +1448,32 @@ export class productService {
         return getSuccess(list);
     }
 
+
+    /** A record's quantities as they are now; null when it cannot be read. */
+    async quantities(id: any): Promise<{ availableQuantity: number; ebayQuantity: number } | null> {
+        const p: any = await this.ProductDetails.findById(id).select({ availableQuantity: 1, ebayQuantity: 1 }).lean().exec().catch(() => null);
+        return p ? { availableQuantity: Number(p.availableQuantity) || 0, ebayQuantity: Number(p.ebayQuantity) || 0 } : null;
+    }
+
+    /**
+     * The activity rows for a restock that also changed eBay, written once everything is
+     * final: Available Quantity on the scanned record (the stock added, then the revise's
+     * total - eBay - website), and eBay Quantity on the record that holds the listing: the
+     * scanned one for a revise, the new record a relist creates (0 -> its quantity).
+     * Nothing about eBay when eBay did not take the change; the available row still is.
+     */
+    async logRestockQuantities(id: string, before: any, ebay: any, userId: string, name: string) {
+        const after = await this.quantities(id);
+        if (before && after) {
+            await this.createActivityLog(quantityActivity(AVAILABLE_QUANTITY_ACTIVITY, before.availableQuantity, after.availableQuantity), userId, name, id);
+        }
+        if (!ebay?.ebayUpdated || !Number.isFinite(Number(ebay.ebayQuantity))) return;
+        if (ebay.action === 'relist') {
+            await this.createActivityLog(quantityActivity(EBAY_QUANTITY_ACTIVITY, 0, ebay.ebayQuantity), userId, name, ebay.newProductId || id);
+        } else if (before) {
+            await this.createActivityLog(quantityActivity(EBAY_QUANTITY_ACTIVITY, before.ebayQuantity, ebay.ebayQuantity), userId, name, id);
+        }
+    }
 
     async createActivityLog(data: any, userId: string, name: string, id: string) {
         await Promise.all(data.map(async (value, index) => {
@@ -1669,7 +1706,8 @@ export class productService {
                 if (problem) throw new HttpException(problem, HttpStatus.BAD_REQUEST);
             }
 
-            answer = await this.updateLocation(userInfo, userId);
+            const before: any = req.ebayQuantity !== null ? await this.quantities(userInfo.id) : null;
+            answer = await this.updateLocation(userInfo, userId, { quantityLogLater: req.ebayQuantity !== null });
 
             if (req.ebayQuantity !== null) {
                 const user: any = await this.userDetailsModel.findById(userId).select({ displayName: 1 }).lean().exec().catch(() => null);
@@ -1681,6 +1719,8 @@ export class productService {
                     ebay = { status: false, action: 'none', ebayUpdated: false, message: 'The stock is added, but eBay could not be reached. Ask the office to update the listing.' };
                 }
                 answer = { ...answer, data: { ...answer.data, ebay } };
+                await this.logRestockQuantities(String(userInfo.id), before, ebay, userId, user?.displayName ?? 'Mobile user')
+                    .catch((e) => console.error('updateProduct: quantity activity', (e as Error)?.message ?? e));
             }
         } catch (e) {
             // Nothing was added (every refusal comes before updateLocation, which writes last):

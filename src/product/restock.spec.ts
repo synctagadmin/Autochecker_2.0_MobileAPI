@@ -17,7 +17,7 @@ const apply = adminRestock.apply as jest.Mock;
 
 const REVISE = { action: 'revise', code: 'OK', blocked: false, ebayEditable: true, message: '', currentEbayQuantity: 2, minEbayQuantity: 1, maxEbayQuantity: 6, suggestedEbayQuantity: 5 };
 
-function service(opts: { canUpdateEbay?: boolean; existing?: any } = {}) {
+function service(opts: { canUpdateEbay?: boolean; existing?: any; quantities?: any[] } = {}) {
     const requests = new Map<string, any>();
     if (opts.existing) requests.set(opts.existing.requestId, opts.existing);
     const svc = Object.create(ProductService.prototype) as any;
@@ -35,6 +35,10 @@ function service(opts: { canUpdateEbay?: boolean; existing?: any } = {}) {
         updateOne: jest.fn((q: any, u: any) => ({ exec: async () => requests.set(q.requestId, { ...requests.get(q.requestId), ...u.$set }) })),
     };
     svc.updateLocation = jest.fn(async () => ({ isOk: true, data: { status: 1, message: 'Updated Sucessfully' } }));
+    // The record's quantities, read before the restock and again once eBay has answered.
+    const states = [...(opts.quantities ?? [{ availableQuantity: 0, ebayQuantity: 2 }, { availableQuantity: 1, ebayQuantity: 5 }])];
+    svc.ProductDetails = { findById: jest.fn(() => ({ select: () => ({ lean: () => ({ exec: async () => states.shift() ?? null }) }) })) };
+    svc.createActivityLog = jest.fn(async () => undefined);
     return { svc, requests };
 }
 
@@ -157,6 +161,43 @@ describe('restockCheck', () => {
         check.mockRejectedValue(new Error('down'));
         const { svc } = service();
         expect((await svc.restockCheck({ id: 'p1' }, 'u1')).data).toMatchObject({ ebayEditable: false, code: 'EBAY_UNAVAILABLE' });
+    });
+});
+
+describe('activity log: available and eBay quantity rows', () => {
+    const rows = (svc: any) => svc.createActivityLog.mock.calls.flatMap(([data, , , id]: any[]) => data.map((r: any) => ({ ...r, id })));
+
+    it('a revise logs Available Quantity and eBay Quantity, from the final figures', async () => {
+        const { svc } = service();
+        await svc.updateProduct(body(), 'u1');
+        expect(svc.updateLocation).toHaveBeenCalledWith(expect.anything(), 'u1', { quantityLogLater: true });
+        expect(rows(svc)).toEqual([
+            { Id: 20, name: 'Available Quantity', value: '0 -> 1', colorValue: [], id: body().id },
+            { Id: 21, name: 'eBay Quantity', value: '2 -> 5', colorValue: [], id: body().id },
+        ]);
+        expect(svc.createActivityLog.mock.calls[0][2]).toBe('Pat Packer');
+    });
+
+    it('a relist logs eBay Quantity on the new record that holds the listing', async () => {
+        apply.mockResolvedValue({ status: true, action: 'relist', ebayUpdated: true, ebayQuantity: 3, newItemID: '9001', newProductId: 'new-record', message: '' });
+        const { svc } = service({ quantities: [{ availableQuantity: 4, ebayQuantity: 0 }, { availableQuantity: 4, ebayQuantity: 0 }] });
+        await svc.updateProduct(body({ ebayQuantity: 3 }), 'u1');
+        expect(rows(svc)).toEqual([{ Id: 21, name: 'eBay Quantity', value: '0 -> 3', colorValue: [], id: 'new-record' }]);
+    });
+
+    it('eBay refusing the change: the available row only', async () => {
+        apply.mockResolvedValue({ status: false, action: 'revise', ebayUpdated: false, message: 'eBay did not accept the change.' });
+        const { svc } = service({ quantities: [{ availableQuantity: 0, ebayQuantity: 2 }, { availableQuantity: 3, ebayQuantity: 2 }] });
+        await svc.updateProduct(body(), 'u1');
+        expect(rows(svc).map((r: any) => r.name + ' ' + r.value)).toEqual(['Available Quantity 0 -> 3']);
+    });
+
+    it('a stock-only save leaves the available row to updateLocation', async () => {
+        const { svc } = service();
+        await svc.updateProduct({ id: 'x', partQuantity: 1 }, 'u1');
+        expect(svc.updateLocation).toHaveBeenCalledWith({ id: 'x', partQuantity: 1 }, 'u1');
+        expect(svc.ProductDetails.findById).not.toHaveBeenCalled();
+        expect(svc.createActivityLog).not.toHaveBeenCalled();
     });
 });
 
