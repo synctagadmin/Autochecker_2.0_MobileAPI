@@ -24,6 +24,9 @@ import { UsersService } from 'src/users/users.service';
 
 export type User = any;
 
+/** Listed, relisted, revised: the statuses whose listing can hold an order (AdminAPI LIVE_STATUSES). */
+const LIVE_LISTING_STATUSES = [2, 3, 4];
+
 @Injectable()
 export class productService {
 
@@ -1099,8 +1102,9 @@ export class productService {
         // same part looked different depending on which screen opened it (63101W060P,
         // reported 2026-12-07). Nothing is written; the stored record is unchanged.
         const detail = this.asAppDetail(postclapLists);
-        // Whether this user may change eBay on restock, read now rather than from the login.
-        detail.canUpdateEbay = await this.canUpdateEbay(userId);
+        // Whether this user may change eBay on restock, read now rather than from the login,
+        // and false too while an order on the listing is not invoiced (spec 2026-12-11).
+        Object.assign(detail, await this.ebayRestockFlags(detail, userId));
         if (!detail.serialNumber) detail.serialNumber = 'NA';
         if (!detail.uuid) detail.uuid = 'NA';
         // Always present, so the app never has to guard for them (2026-12-15).
@@ -1564,6 +1568,31 @@ export class productService {
         } catch {
             return false;
         }
+    }
+
+    /**
+     * partStatus's eBay flags. canUpdateEbay is the user's permission AND no pending order:
+     * an order on the listing that is not invoiced yet locks the eBay quantity, as the
+     * website's Edit Quantity does (spec 2026-12-11; reported on SIVA1, order 15-15569-72197,
+     * which answered canUpdateEbay true). AdminAPI's check decides the order, the same one
+     * restockCheck and updateProduct ask, so the three cannot disagree.
+     *
+     * Asked only for a permitted user and a live listing (listed / relisted / revised), so
+     * any other scan costs nothing extra. AdminAPI unreachable leaves the permission as it
+     * is: restockCheck and updateProduct ask again and refuse an order there.
+     */
+    async ebayRestockFlags(part: any, userId: string): Promise<{ canUpdateEbay: boolean; hasPendingOrder: boolean; ebayMessage: string }> {
+        const flags = { canUpdateEbay: await this.canUpdateEbay(userId), hasPendingOrder: false, ebayMessage: '' };
+        if (!flags.canUpdateEbay || !part?._id || !String(part.itemID ?? '').trim() || !LIVE_LISTING_STATUSES.includes(Number(part.status))) return flags;
+        try {
+            const decision: any = await adminRestock.check(String(part._id), 0);
+            if (decision?.code === 'ORDER_PENDING') {
+                return { canUpdateEbay: false, hasPendingOrder: true, ebayMessage: String(decision.message ?? '') };
+            }
+        } catch (e) {
+            console.error('partStatus order check:', (e as Error)?.message ?? e);
+        }
+        return flags;
     }
 
     /**

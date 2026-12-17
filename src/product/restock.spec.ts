@@ -160,6 +160,42 @@ describe('restockCheck', () => {
     });
 });
 
+describe('partStatus eBay flags: no eBay change while an order is not invoiced', () => {
+    const LIVE = { _id: '6b23abad757745bd28dd9914', itemID: '860241062080', status: 3 };
+    const ORDER = { action: 'none', code: 'ORDER_PENDING', blocked: false, ebayEditable: false,
+        message: 'Order 15-15569-72197 on this item has not been invoiced yet, so the eBay quantity cannot be changed now. The stock is still added.' };
+
+    it('a pending order makes canUpdateEbay false and says why (SIVA1)', async () => {
+        check.mockResolvedValue(ORDER);
+        const { svc } = service();
+        expect(await svc.ebayRestockFlags(LIVE, 'u1')).toEqual({ canUpdateEbay: false, hasPendingOrder: true, ebayMessage: ORDER.message });
+        expect(check).toHaveBeenCalledWith('6b23abad757745bd28dd9914', 0);
+    });
+
+    it('no order: the permission stands', async () => {
+        const { svc } = service();
+        expect(await svc.ebayRestockFlags(LIVE, 'u1')).toEqual({ canUpdateEbay: true, hasPendingOrder: false, ebayMessage: '' });
+    });
+
+    it('no permission: false, and AdminAPI is not asked', async () => {
+        const { svc } = service({ canUpdateEbay: false });
+        expect((await svc.ebayRestockFlags(LIVE, 'u1')).canUpdateEbay).toBe(false);
+        expect(check).not.toHaveBeenCalled();
+    });
+
+    it.each([[{ ...LIVE, status: 5 }], [{ ...LIVE, status: 1 }], [{ ...LIVE, itemID: '' }]])('not a live listing: no order lookup (%o)', async (part) => {
+        const { svc } = service();
+        expect((await svc.ebayRestockFlags(part, 'u1')).canUpdateEbay).toBe(true);
+        expect(check).not.toHaveBeenCalled();
+    });
+
+    it('AdminAPI down: the permission stands (restockCheck and updateProduct ask again)', async () => {
+        check.mockRejectedValue(new Error('down'));
+        const { svc } = service();
+        expect(await svc.ebayRestockFlags(LIVE, 'u1')).toEqual({ canUpdateEbay: true, hasPendingOrder: false, ebayMessage: '' });
+    });
+});
+
 describe('MOBILE_EBAY_UPDATES: on by default, off hides eBay and the server refuses it', () => {
     afterAll(() => { if (SWITCH === undefined) delete process.env.MOBILE_EBAY_UPDATES; else process.env.MOBILE_EBAY_UPDATES = SWITCH; });
 

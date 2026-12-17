@@ -98,8 +98,15 @@ The request is as before (`user`, `partNo`, `boxNo`, `brand`, `partTitle`, `pagi
 ## 5. Part status: `POST product/partStatus`
 
 Request: `{ "objectId": "<product _id>" }`, or `{ "id": "<part number>" }` for the newest record
-with that part number. The reply is the part as before, plus `canUpdateEbay`, `statusText`,
-`statusColor`, and `boxNumber`, `createdDate`, `modifiedDate` (always present, `""` / `0` when none).
+with that part number. The reply is the part as before, plus `canUpdateEbay`, `hasPendingOrder`,
+`ebayMessage`, `statusText`, `statusColor`, and `boxNumber`, `createdDate`, `modifiedDate`
+(always present, `""` / `0` / `false` when none).
+
+| field | meaning |
+|---|---|
+| `canUpdateEbay` | true only when this user may change eBay **and** the listing has no order waiting for an invoice. false: show no eBay quantity field (or show it disabled) |
+| `hasPendingOrder` | true: an order on this listing is not invoiced yet, so the eBay quantity is locked, as on the website |
+| `ebayMessage` | when `hasPendingOrder` is true, the reason to show the user (names the order). `""` otherwise |
 
 ## 6. `restockCheck` — when the user taps Next
 
