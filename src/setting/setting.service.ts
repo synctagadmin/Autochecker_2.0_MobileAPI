@@ -5,6 +5,7 @@ import { AUTO_ERRORMSG } from 'src/util/constant';
 import { getDate, getSuccess } from '../util/utils';
 import { Setting } from './setting.model';
 import { statusList } from '../product/status-label';
+import { withServerActivities } from './activity-list';
 const reader = require('xlsx')
 
 
@@ -42,7 +43,8 @@ export class SettingService {
       PrivacyURL: setting.PrivacyURL,
       TermsURL: setting.TermsURL,
       VersionInfo: setting.VersionInfo,
-      OtherInfo: setting.OtherInfo,
+      // Plus the activity types the servers write that the stored list lacks (activity-list.ts).
+      OtherInfo: withServerActivities(setting.OtherInfo),
       AWSAccessKey: setting.AWSAccessKey,
       AWSSecretKey: setting.AWSSecretKey,
       AWSRegion: setting.AWSRegion,

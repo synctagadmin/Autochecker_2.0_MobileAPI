@@ -217,6 +217,26 @@ function display(value: any, list: boolean): string {
 const DERIVED_NAMES = new Set(DERIVED_FIELDS.map((f) => f.name.toLowerCase()));
 
 /**
+ * Quantity rows the server writes itself (2026-12-17: a restock logged no available or eBay
+ * quantity change). Ids 18 and 19 are Part Number and Brand (AdminAPI), so these are 20 and 21.
+ *
+ * The server writes them because only it knows the final figures: an eBay revise moves the
+ * available quantity again (total - eBay - website), after the app has sent its changes. The
+ * app's own "Available Quantity" row is dropped by mergeActivityChanges; it was filed under
+ * Id 15, which is Length.
+ */
+export const AVAILABLE_QUANTITY_ACTIVITY = { Id: 20, name: 'Available Quantity' };
+export const EBAY_QUANTITY_ACTIVITY = { Id: 21, name: 'eBay Quantity' };
+const SERVER_QUANTITY_NAMES = new Set([AVAILABLE_QUANTITY_ACTIVITY.name, EBAY_QUANTITY_ACTIVITY.name].map((n) => n.toLowerCase()));
+
+/** One "before -> after" quantity row, or none when the figure did not move. */
+export function quantityActivity(kind: { Id: number; name: string }, before: any, after: any): ActivityChange[] {
+  const from = Number(before) || 0;
+  const to = Number(after) || 0;
+  return from === to ? [] : [{ Id: kind.Id, name: kind.name, value: `${from} -> ${to}`, colorValue: [] }];
+}
+
+/**
  * One history row per change, however many copies arrive.
  *
  * The app sends its own `changes`, and these six fields are also derived here from the
@@ -238,7 +258,10 @@ export function mergeActivityChanges(
 ): ActivityChange[] {
   const fromApp = Array.isArray(appChanges) ? appChanges : [];
   const kept = fromApp.filter(
-    (c) => !DERIVED_NAMES.has(String(c?.name ?? '').trim().toLowerCase()),
+    (c) => {
+      const name = String(c?.name ?? '').trim().toLowerCase();
+      return !DERIVED_NAMES.has(name) && !SERVER_QUANTITY_NAMES.has(name);
+    },
   );
   return [...kept, ...derived];
 }

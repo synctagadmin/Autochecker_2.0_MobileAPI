@@ -1,4 +1,24 @@
-import { mergeActivityChanges, validatePartFields } from './partFields';
+import { mergeActivityChanges, quantityActivity, validatePartFields, AVAILABLE_QUANTITY_ACTIVITY, EBAY_QUANTITY_ACTIVITY } from './partFields';
+
+/**
+ * Available and eBay quantity are the server's rows (Ids 20, 21). The app sent its own
+ * "Available Quantity" under Id 15, which is Length (SIVA1 on staging, 2026-12-17).
+ */
+describe('quantity activity rows', () => {
+  it('drops the app copy of Available Quantity, keeps the app Quantity row', () => {
+    const merged = mergeActivityChanges(
+      [{ Id: 2, name: 'Quantity', value: '3 -> 4' }, { Id: 15, name: 'Available Quantity', value: '0 -> 1' }, { Id: 21, name: 'eBay quantity', value: '1 -> 2' }],
+      [],
+    );
+    expect(merged.map((c) => c.name)).toEqual(['Quantity']);
+  });
+
+  it('writes "before -> after", and nothing when the figure did not move', () => {
+    expect(quantityActivity(AVAILABLE_QUANTITY_ACTIVITY, 0, 1)).toEqual([{ Id: 20, name: 'Available Quantity', value: '0 -> 1', colorValue: [] }]);
+    expect(quantityActivity(EBAY_QUANTITY_ACTIVITY, '2', 5)).toEqual([{ Id: 21, name: 'eBay Quantity', value: '2 -> 5', colorValue: [] }]);
+    expect(quantityActivity(EBAY_QUANTITY_ACTIVITY, 3, 3)).toEqual([]);
+  });
+});
 
 /**
  * One history row per change.
