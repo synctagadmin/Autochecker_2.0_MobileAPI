@@ -6,7 +6,7 @@ import { Console } from 'console';
 import { Model } from 'mongoose';
 
 import * as mongoose from 'mongoose';
-import { AUTO_ERRORMSG, SPARK_NOTIFY, stockHistoryMsg, colorCode } from 'src/util/constant';
+import { AUTO_ERRORMSG, SPARK_NOTIFY, stockHistoryMsg, colorCode, mobileStockChangeMessage } from 'src/util/constant';
 import { BASE64String, encryptDataAccount, getDate, getSuccess, randomString, sleep } from '../util/utils';
 
 import { decryptData, encryptData } from '../util/utils';
@@ -1317,7 +1317,7 @@ export class productService {
                     quantityChange: +userInfo.partQuantity,
                     currentQuantity: +postclapLists.totalQuantity + (+userInfo.partQuantity),
                     oldQuantity: +postclapLists.totalQuantity,
-                    description: stockHistoryMsg.STOCK_INCREASED_THROUGH_MOBILE,
+                    description: mobileStockChangeMessage(+userInfo.partQuantity),
                     type: 'User',
                     Name: userDetil.displayName
                 });

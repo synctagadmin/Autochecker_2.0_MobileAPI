@@ -83,10 +83,15 @@ export const LOADER_KEY = {
 export const stockHistoryMsg = {
     QUANTITY_INCREASED_BY_ADDING_TO_EXCEL: ' Quantity(s) increased by adding it to Excel quantity and Added to Stock through Mobile',
     STOCK_INCREASED_THROUGH_MOBILE: 'Stock increased through Mobile',
+    STOCK_DECREASED_THROUGH_MOBILE: 'Stock decreased through Mobile',
     QUANTITY_DECREASED_THROUGH_MOBILE: 'Quantity(s) decreased through Mobile',
     ADDED_STOCK_FROM_MOBILE: 'Added Stock through Mobile',
     STOCK_DECREASED_AND_ADDED_TO_NEW_ITEM: 'Quantity(s) decreased and appended to the new item created'
 }
+
+/** The stock-history line for a quantity change made in the app: a negative change is a decrease (5 -> 4). */
+export const mobileStockChangeMessage = (change: number) =>
+    change < 0 ? stockHistoryMsg.STOCK_DECREASED_THROUGH_MOBILE : stockHistoryMsg.STOCK_INCREASED_THROUGH_MOBILE;
 
 export const colorCode = {
     Red: "#ff0000",
