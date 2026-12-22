@@ -24,8 +24,13 @@ import { UsersService } from 'src/users/users.service';
 
 export type User = any;
 
-/** Listed, relisted, revised: the statuses whose listing can hold an order (AdminAPI LIVE_STATUSES). */
-const LIVE_LISTING_STATUSES = [2, 3, 4];
+/**
+ * Statuses whose listing can hold an order not yet invoiced: listed, revised, relisted (2-4)
+ * and ended / sold (5, 6). A listing that sold out on an order still holds it until the invoice
+ * is made (SIVA1, order 15-15569-72197, 2026-12-22). AdminAPI's mobile-restock check asks
+ * about orders for the same statuses.
+ */
+const ORDER_LISTING_STATUSES = [2, 3, 4, 5, 6];
 
 @Injectable()
 export class productService {
@@ -1614,13 +1619,13 @@ export class productService {
      * which answered canUpdateEbay true). AdminAPI's check decides the order, the same one
      * restockCheck and updateProduct ask, so the three cannot disagree.
      *
-     * Asked only for a permitted user and a live listing (listed / relisted / revised), so
-     * any other scan costs nothing extra. AdminAPI unreachable leaves the permission as it
+     * Asked only for a permitted user and a listing that can hold an order (listed, revised,
+     * relisted, ended, sold), so any other scan costs nothing extra. AdminAPI unreachable leaves the permission as it
      * is: restockCheck and updateProduct ask again and refuse an order there.
      */
     async ebayRestockFlags(part: any, userId: string): Promise<{ canUpdateEbay: boolean; hasPendingOrder: boolean; ebayMessage: string }> {
         const flags = { canUpdateEbay: await this.canUpdateEbay(userId), hasPendingOrder: false, ebayMessage: '' };
-        if (!flags.canUpdateEbay || !part?._id || !String(part.itemID ?? '').trim() || !LIVE_LISTING_STATUSES.includes(Number(part.status))) return flags;
+        if (!flags.canUpdateEbay || !part?._id || !String(part.itemID ?? '').trim() || !ORDER_LISTING_STATUSES.includes(Number(part.status))) return flags;
         try {
             const decision: any = await adminRestock.check(String(part._id), 0);
             if (decision?.code === 'ORDER_PENDING') {
