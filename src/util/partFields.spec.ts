@@ -5,12 +5,24 @@ import { mergeActivityChanges, quantityActivity, validatePartFields, AVAILABLE_Q
  * "Available Quantity" under Id 15, which is Length (SIVA1 on staging, 2026-12-17).
  */
 describe('quantity activity rows', () => {
-  it('drops the app copy of Available Quantity, keeps the app Quantity row', () => {
+  it('drops the app copies of Available Quantity and eBay Quantity', () => {
     const merged = mergeActivityChanges(
-      [{ Id: 2, name: 'Quantity', value: '3 -> 4' }, { Id: 15, name: 'Available Quantity', value: '0 -> 1' }, { Id: 21, name: 'eBay quantity', value: '1 -> 2' }],
+      [{ Id: 5, name: 'Box Number', value: 'L1 -> L2' }, { Id: 15, name: 'Available Quantity', value: '0 -> 1' }, { Id: 21, name: 'eBay quantity', value: '1 -> 2' }],
       [],
     );
-    expect(merged.map((c) => c.name)).toEqual(['Quantity']);
+    expect(merged.map((c) => c.name)).toEqual(['Box Number']);
+  });
+
+  /**
+   * Staging, 2026-12-22, part 6b2a212c7274aa60c71ad5f8: one save wrote "Quantity 0 -> 3"
+   * from the app and "Available Quantity 2 -> 3" from the server, the same restock twice.
+   */
+  it('drops the app Quantity row: the server logs the restock as Available Quantity', () => {
+    const merged = mergeActivityChanges(
+      [{ Id: 2, name: 'Quantity', value: '0 -> 3' }, { Id: 4, name: 'Location', value: 'NA -> PART' }],
+      [],
+    );
+    expect(merged.map((c) => c.name)).toEqual(['Location']);
   });
 
   it('writes "before -> after", and nothing when the figure did not move', () => {
@@ -69,7 +81,7 @@ describe('merging the app changes with the derived ones', () => {
   it('passes through every change the server does not derive', () => {
     const merged = mergeActivityChanges(appChanges, derived);
 
-    expect(merged.filter((c) => ['Box Number', 'Quantity'].includes(c.name))).toHaveLength(2);
+    expect(merged.filter((c) => c.name === 'Box Number')).toHaveLength(1);
   });
 
   /**
@@ -81,7 +93,7 @@ describe('merging the app changes with the derived ones', () => {
     const merged = mergeActivityChanges(appChanges, []);
 
     expect(merged.some((c) => c.name === 'Finish')).toBe(false);
-    expect(merged).toHaveLength(2);
+    expect(merged.map((c) => c.name)).toEqual(['Box Number']);
   });
 
   it('matches the name whatever its casing or spacing', () => {

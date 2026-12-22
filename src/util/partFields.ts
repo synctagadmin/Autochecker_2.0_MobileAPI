@@ -227,7 +227,20 @@ const DERIVED_NAMES = new Set(DERIVED_FIELDS.map((f) => f.name.toLowerCase()));
  */
 export const AVAILABLE_QUANTITY_ACTIVITY = { Id: 20, name: 'Available Quantity' };
 export const EBAY_QUANTITY_ACTIVITY = { Id: 21, name: 'eBay Quantity' };
-const SERVER_QUANTITY_NAMES = new Set([AVAILABLE_QUANTITY_ACTIVITY.name, EBAY_QUANTITY_ACTIVITY.name].map((n) => n.toLowerCase()));
+
+/**
+ * The app's own "Quantity" row (Id 2) is dropped too (2026-12-22). A mobile save changes
+ * stock only by adding partQuantity, and the server already logs that as Available Quantity,
+ * so the app's row logged the same restock a second time: on staging, one save wrote
+ * "Quantity 0 -> 3" and "Available Quantity 2 -> 3". The server's row is the one kept,
+ * because it holds the real before and after.
+ *
+ * MobileAPI only. The website's Edit Quantity still writes Id 2 through AdminAPI.
+ */
+const APP_QUANTITY_NAME = 'quantity';
+const SERVER_QUANTITY_NAMES = new Set(
+  [AVAILABLE_QUANTITY_ACTIVITY.name, EBAY_QUANTITY_ACTIVITY.name, APP_QUANTITY_NAME].map((n) => n.toLowerCase()),
+);
 
 /** One "before -> after" quantity row, or none when the figure did not move. */
 export function quantityActivity(kind: { Id: number; name: string }, before: any, after: any): ActivityChange[] {
