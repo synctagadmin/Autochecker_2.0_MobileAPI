@@ -224,7 +224,15 @@ describe('partStatus eBay flags: no eBay change while an order is not invoiced',
         expect(check).not.toHaveBeenCalled();
     });
 
-    it.each([[{ ...LIVE, status: 5 }], [{ ...LIVE, status: 1 }], [{ ...LIVE, itemID: '' }]])('not a live listing: no order lookup (%o)', async (part) => {
+    /** SIVA1, 2026-12-22: sold out on order 15-15569-72197, not invoiced; partStatus said canUpdateEbay true. */
+    it.each([5, 6])('an ended or sold listing (status %i) is asked about orders too', async (status) => {
+        check.mockResolvedValue(ORDER);
+        const { svc } = service();
+        expect(await svc.ebayRestockFlags({ ...LIVE, status }, 'u1')).toEqual({ canUpdateEbay: false, hasPendingOrder: true, ebayMessage: ORDER.message });
+        expect(check).toHaveBeenCalledWith('6b23abad757745bd28dd9914', 0);
+    });
+
+    it.each([[{ ...LIVE, status: 1 }], [{ ...LIVE, status: 0 }], [{ ...LIVE, itemID: '' }]])('never listed: no order lookup (%o)', async (part) => {
         const { svc } = service();
         expect((await svc.ebayRestockFlags(part, 'u1')).canUpdateEbay).toBe(true);
         expect(check).not.toHaveBeenCalled();
