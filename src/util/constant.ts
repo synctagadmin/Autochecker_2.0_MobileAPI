@@ -22,6 +22,7 @@ export const AUTO_ERRORMSG = {
     COUNTRY_CODE: 'Country code is missing',
     LOADER_KEY_NOT_MATCHED: 'The key does not match ',
     POST_JUNK_EXIST: 'This auto part number has been classified as junk data',
+    ADD_SOURCE_MISMATCH: 'The selected part does not have this part number',
     SERIAL_NUMBER_EXIST: 'RFID number already exist',
     UUID_DOES_NOT_MATCH_FOR_SERIAL_NUMBER: 'No matching UUID was found for the respective RFID number',
     INVALID_REQUEST: 'Invalid Request'
