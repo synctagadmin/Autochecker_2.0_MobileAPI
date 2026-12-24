@@ -14,6 +14,8 @@ import { colorCode } from '../util/constant';
  *   Revised  sky     #0EA5E9     Deleted  rose    #F43F5E
  *   Relisted indigo  #6366F1     Re6M     purple  #A855F7
  *   Ended    slate   #64748B (grey: the website gives Ended no colour of its own)
+ *   Junk Data orange  #F97316 (Junk -1 and Deleted -2, the website's Junk Data page; the
+ *            website gives it no colour, picked 2026-12-24 to stand apart from the rest)
  * Inventory (0, 1, 8 and anything unknown) is not on the website's Inventory page and
  * keeps the app's red (colorCode.Red).
  *
@@ -36,6 +38,7 @@ export const WEBSITE_STATUS_COLOUR = {
     Sold: '#10B981',
     Deleted: '#F43F5E',
     Re6M: '#A855F7',
+    JunkData: '#F97316',
 } as const;
 
 const BY_STATUS: Record<number, StatusLabel> = {
@@ -45,6 +48,10 @@ const BY_STATUS: Record<number, StatusLabel> = {
     5: { statusText: 'Ended', statusColor: WEBSITE_STATUS_COLOUR.Ended },
     6: { statusText: 'Sold', statusColor: WEBSITE_STATUS_COLOUR.Sold },
     7: { statusText: 'Deleted', statusColor: WEBSITE_STATUS_COLOUR.Deleted },
+    // A part search lists every record of a part number; a junk or deleted one showed as
+    // "Inventory" and only refused once tapped (2026-12-24, MN149096).
+    [-1]: { statusText: 'Junk Data', statusColor: WEBSITE_STATUS_COLOUR.JunkData },
+    [-2]: { statusText: 'Junk Data', statusColor: WEBSITE_STATUS_COLOUR.JunkData },
 };
 
 /**
@@ -75,7 +82,7 @@ export function statusList(): StatusListEntry[] {
     ];
 }
 
-/** 0, 1, 8 and anything unknown are "Inventory", as on the website. */
+/** 0, 1, 8 and anything unknown are "Inventory", as on the website; -1 and -2 are "Junk Data". */
 export function statusLabel(status: unknown, autoRelisted?: unknown): StatusLabel {
     // Stored as a number on most records and a string on some.
     const s = Number(status);

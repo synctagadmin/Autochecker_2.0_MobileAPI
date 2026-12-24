@@ -12,6 +12,7 @@ import { BASE64String, encryptDataAccount, getDate, getSuccess, randomString, sl
 import { decryptData, encryptData } from '../util/utils';
 import { hasScrapeTitle, savedScrapeHasTitle, SAVED_SCRAPE_LOOKBACK } from './scrape-title';
 import { isPartId } from './part-id';
+import { addSourceProblem, readSourceId } from './add-source';
 import { autoRelistedOf, statusLabel } from './status-label';
 import { readStatusFilter, statusQuery } from './status-filter';
 import { exactPartNumberPattern, isExactPartNumber, normalizePartNumber, partNumberCondition } from './part-number-search';
@@ -131,10 +132,19 @@ export class productService {
 
             let postclapLists = await this.ProductDetails.find({ partNumberTrim: partTrim, partMake: make }).sort({ modifiedDate: 'desc' }).exec();
             //console.log('hi', postclapLists);
-            if (postclapLists != null && postclapLists.length > 0) {
-                if (postclapLists[0].status == -1 || postclapLists[0].status == -2)
-                    throw await new HttpException(AUTO_ERRORMSG.POST_JUNK_EXIST, HttpStatus.BAD_REQUEST);
-            }
+            // "Add as New Inventory": the record the user picked decides, not the newest
+            // record with this part number (add-source.ts, 2026-12-24). No id sent = old rule.
+            const source = readSourceId(userInfo);
+            const picked = source.id
+                ? await this.ProductDetails.findOne({ _id: source.id }).select({ status: 1, partNumberTrim: 1 }).lean().exec()
+                : null;
+            const sourceProblem = addSourceProblem({ asked: source.asked, picked, newest: postclapLists?.[0], partTrim });
+            if (sourceProblem === 'junk')
+                throw await new HttpException(AUTO_ERRORMSG.POST_JUNK_EXIST, HttpStatus.BAD_REQUEST);
+            if (sourceProblem === 'not-found')
+                throw await new HttpException(AUTO_ERRORMSG.POST_NOT_EXIST, HttpStatus.NOT_FOUND);
+            if (sourceProblem === 'mismatch')
+                throw await new HttpException(AUTO_ERRORMSG.ADD_SOURCE_MISMATCH, HttpStatus.BAD_REQUEST);
             let uuidRecord;
             if (userInfo.serialNumber && userInfo.serialNumber != 'NA') {
                 if (!userInfo.allowDuplicate) {

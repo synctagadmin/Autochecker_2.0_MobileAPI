@@ -37,8 +37,14 @@ describe('statusLabel: the website\'s label and colour', () => {
         expect(statusLabel(2, true).statusText).toBe('Listed');
     });
 
+    it('junk and deleted records are Junk Data, in orange', () => {
+        for (const s of [-1, -2, '-1', '-2']) {
+            expect(statusLabel(s)).toEqual({ statusText: 'Junk Data', statusColor: '#F97316' });
+        }
+    });
+
     it('anything unknown is Inventory, never an empty label', () => {
-        for (const s of [undefined, null, '', 'abc', 99, -1, -2]) {
+        for (const s of [undefined, null, '', 'abc', 99]) {
             expect(statusLabel(s)).toEqual({ statusText: 'Inventory', statusColor: '#ff0000' });
         }
     });
